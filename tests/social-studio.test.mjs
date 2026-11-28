@@ -1,8 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createArtwork, preparePost, roundMatches, resultFingerprint, ARTWORK_SIZES} from '../lib/social/studio.ts';
+import {createArtwork, preparePost, roundMatches, resultFingerprint, setScoreCaption, ARTWORK_SIZES} from '../lib/social/studio.ts';
 const match={id:'a',seasonId:'league-a',season:'Winter',week:1,division:'Division 1A',home:'Emma Hall / Marc Jones',away:'Sam Norfolk / Steve Shaw',homeScore:'6  4  6',awayScore:'4  6  3',score:'6 / 4 / 6 : 4 / 6 / 3',confirmedAt:'2026-11-20'};
 const input={club:'Example Padel',accent:'#00b0fe',title:'Round one results',body:'Hello club',size:'square',style:'court',matches:[match]};
+test('sharing pairs comma-separated scores by set and aligns both teams below the set labels', () => {
+  const result = {...match, homeScore:'6,4,5', awayScore:'2,3,4'};
+  assert.equal(setScoreCaption(result), 'Set 1 · 6–2  |  Set 2 · 4–3  |  Set 3 · 5–4');
+  assert.equal(setScoreCaption({...result, awayScore:'2,–,4'}), 'Set 1 · 6–2  |  Set 2 · 4–…  |  Set 3 · 5–4');
+  const {svg} = createArtwork({...input, matches:[result]});
+  const labels = [...svg.matchAll(/<text x="([\d.]+)"[^>]*text-anchor="middle">SET \d<\/text>/g)];
+  const scores = [...svg.matchAll(/<text x="([\d.]+)"[^>]*text-anchor="middle">(\d+)<\/text>/g)];
+  assert.deepEqual(scores.map(score => score[2]), ['6','4','5','2','3','4']);
+  assert.deepEqual(scores.map(score => score[1]), [...labels, ...labels].map(label => label[1]));
+});
 test('roundups cannot mix leagues with identical names or other rounds',()=>{
   const other={...match,id:'b',seasonId:'league-b'};
   const later={...match,id:'c',week:2};

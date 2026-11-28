@@ -5,6 +5,35 @@ export type StudioMatch = {
   confirmedAt: string;
 };
 export type ArtworkStyle = "court" | "editorial" | "minimal";
+export const ARTWORK_STYLES = {
+  court: {label: "Night court", background: "#061A39"},
+  editorial: {label: "Club editorial", background: "#F5F1E8"},
+  minimal: {label: "Clean line", background: "#FFFFFF"},
+} as const;
+export const ARTWORK_COLOURS = {
+  club: {label: "Club colours", colour: null},
+  blue: {label: "Rallora blue", colour: "#00B0FE"},
+  green: {label: "Court green", colour: "#33BFA2"},
+  gold: {label: "Match gold", colour: "#F5B94E"},
+} as const;
+export type ArtworkColour = keyof typeof ARTWORK_COLOURS;
+
+function setScores(match: StudioMatch) {
+  const split = (value: string) => value.trim().split(/[\s,]+/).map(score => /^\d{1,2}$/.test(score) ? score : "–");
+  const home = split(match.homeScore), away = split(match.awayScore);
+  if ([...home, ...away].every(score => score === "–")) return [];
+  return Array.from({length: Math.max(home.length, away.length)}, (_, index) => ({
+    home: home[index] ?? "–",
+    away: away[index] ?? "–",
+  }));
+}
+
+export function setScoreCaption(match: StudioMatch) {
+  const scores = setScores(match);
+  return scores.length
+    ? scores.map(({home, away}, index) => `Set ${index + 1} · ${home === "–" ? "…" : home}–${away === "–" ? "…" : away}`).join("  |  ")
+    : match.score;
+}
 export type ArtworkSize = "square" | "portrait" | "story";
 export const ARTWORK_SIZES = {
   square: { width: 1080, height: 1080, label: "Square · 1080 × 1080" },
@@ -60,12 +89,12 @@ export function createArtwork(input: ArtworkInput): { svg: string; omitted: numb
   const h = ARTWORK_SIZES[input.size].height;
   const light = input.style !== "court";
   const minimal = input.style === "minimal";
-  const bg = light ? input.style === "minimal" ? "#FFFFFF" : "#F5F1E8" : "#061A39", ink = light ? "#061A39" : "#FFFFFF";
+  const bg = ARTWORK_STYLES[input.style].background, ink = light ? "#061A39" : "#FFFFFF";
   const muted = light ? "#415672" : "#B9CEE3";
   const accent = /^#[0-9a-f]{6}$/i.test(input.accent) ? input.accent : "#00B0FE";
   const parts: string[] = [];
-  const text = (s: string, x: number, y: number, size: number, weight = 400, fill = ink) =>
-    parts.push(`<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" fill="${fill}">${escapeXml(s)}</text>`);
+  const text = (s: string, x: number, y: number, size: number, weight = 400, fill = ink, centered = false) =>
+    parts.push(`<text x="${x}" y="${y}" font-size="${size}" font-weight="${weight}" fill="${fill}"${centered ? ' text-anchor="middle"' : ''}>${escapeXml(s)}</text>`);
   parts.push(`<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="${h}" viewBox="0 0 1080 ${h}"><rect width="1080" height="${h}" fill="${bg}"/><g font-family="Arial, Helvetica, sans-serif">`);
   parts.push(`<path d="M750 0V${h}M540 0V${h}M1040 0V${h}M540 ${h/2}H1080" stroke="${ink}" opacity=".045" stroke-width="3"/><rect x="64" y="65" width="68" height="9" rx="4" fill="${accent}"/>`);
   const clubLines = lines(input.club.toUpperCase(), 35).slice(0,2);
@@ -92,14 +121,20 @@ export function createArtwork(input: ArtworkInput): { svg: string; omitted: numb
       text(`${m.division} · ROUND ${m.week}`.slice(0,54),88,y+35,21,700,muted);
       if(single) {
         const rowGap = input.size === "story" ? 170 : 125;
-        for(const [index,name,score] of [[0,m.home,m.homeScore],[1,m.away,m.awayScore]] as const) {
+        const sets = setScores(m);
+        const spacing = Math.min(95, 365 / Math.max(sets.length, 1));
+        const column = (index: number) => 980 - spacing * (sets.length - index - 0.5);
+        sets.forEach((_, index) => {
+          const x = column(index);
+          parts.push(`<rect x="${x - spacing * .45}" y="${y + 55}" width="${spacing * .9}" height="${rowGap + 130}" rx="10" fill="${ink}" opacity=".07"/>`);
+          text(`SET ${index + 1}`, x, y + 83, Math.min(22, spacing * .32), 750, muted, true);
+        });
+        for(const [index,name,side] of [[0,m.home,"home"],[1,m.away,"away"]] as const) {
           const rowY=y+90+index*rowGap;
           text(index===0?"HOME":"AWAY",88,rowY,18,700,muted);
           lines(name,25).slice(0,2).forEach((line,i)=>text(line,88,rowY+44+i*44,36,700));
-          const scores=score.trim().split(/\s+/);
-          if(scores.length<=5&&scores.every(n=>/^\d{1,2}$/.test(n))) {
-            scores.forEach((n,i)=>text(n,730+i*52,rowY+44,39,800));
-          } else text(score.slice(0,16),730,rowY+44,25,700);
+          sets.forEach((score, i) => text(score[side], column(i), rowY + 44, Math.min(52, spacing * .65), 850, ink, true));
+          if (!sets.length) text("–", 950, rowY + 44, 32, 750, muted, true);
         }
       } else {
         const home=lines(m.home,30),away=lines(m.away,30);

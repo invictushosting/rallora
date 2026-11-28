@@ -3,28 +3,29 @@ import {useEffect,useLayoutEffect,useMemo,useRef,useState} from "react";
 import {createClient} from "@/lib/supabase";
 import {fixturePlayerLabel} from "@/lib/fixture-rosters";
 import {scoreSets} from "@/lib/leagues/scores";
-import {ARTWORK_SIZES,createArtwork,type ArtworkSize,type ArtworkStyle,type StudioMatch} from "@/lib/social/studio";
+import {ARTWORK_COLOURS,ARTWORK_SIZES,ARTWORK_STYLES,createArtwork,setScoreCaption,type ArtworkColour,type ArtworkSize,type ArtworkStyle,type StudioMatch} from "@/lib/social/studio";
 import {downloadArtwork,loadArtworkLogo,prepareArtworkShare} from "@/lib/social/browser";
 import ShareArtworkButton from "./share-artwork-button";
 import styles from "./share-result.module.css";
 
 /** Shares the public result, not a claim that the visitor played in it. */
-export default function ShareResult({club,match}:{club:{id:string;slug:string;name:string;primary_color:string|null};match:StudioMatch}) {
+export default function ShareResult({club,match}:{club:{id:string;slug:string;name:string;primary_color:string|null;accent_color?:string|null};match:StudioMatch}) {
   const dialog=useRef<HTMLDialogElement>(null);
   const currentReview=useRef<object|null>(null);
   const supabase=useMemo(()=>createClient(),[]);
   const [open,setOpen]=useState(false),[size,setSize]=useState<ArtworkSize>("square");
   const [frame,setFrame]=useState<ArtworkStyle>("court"),[logo,setLogo]=useState("");
+  const [colour,setColour]=useState<ArtworkColour>("club");
   const [approvedPreview,setApprovedPreview]=useState(""),[busy,setBusy]=useState(false),[feedback,setFeedback]=useState("");
-  const preview=JSON.stringify({club,match,frame,size});
+  const preview=JSON.stringify({club,match,frame,size,colour});
   const reviewed=approvedPreview===preview;
   useLayoutEffect(()=>{
     currentReview.current=open&&reviewed?{}:null;
     return()=>{currentReview.current=null;};
   },[open,reviewed,preview]);
   useEffect(()=>{if(!open)return;let active=true;loadArtworkLogo().then(data=>{if(active)setLogo(data)}).catch(()=>{if(active)setFeedback("Brand artwork could not load. Close and reopen to try again.")});return()=>{active=false}},[open]);
-  const artwork=createArtwork({club:club.name,accent:club.primary_color??"#00B0FE",title:`${match.division} · Match result`,body:"",size,style:frame,matches:[match],logoData:logo});
-  const caption=`${club.name} · ${match.season}\n${match.home} vs ${match.away}\n${match.score}\nRound ${match.week} · ${match.division}`;
+  const artwork=createArtwork({club:club.name,accent:ARTWORK_COLOURS[colour].colour??club.accent_color??club.primary_color??"#00B0FE",title:`${match.division} · Match result`,body:"",size,style:frame,matches:[match],logoData:logo});
+  const caption=`${club.name} · ${match.season}\n${match.home} vs ${match.away}\n${setScoreCaption(match)}\nRound ${match.week} · ${match.division}`;
   async function handoff(action:"graphic"|"caption"|"share") {
     const review=currentReview.current;
     if(busy||!review)return;
@@ -82,7 +83,20 @@ export default function ShareResult({club,match}:{club:{id:string;slug:string;na
     <dialog ref={dialog} className={styles.dialog} onClose={()=>{setOpen(false);setApprovedPreview("");}} aria-labelledby={`share-${match.id}`}>
       <div className={styles.heading}><div><small>RALLORA · PLAYER SHARING</small><h2 id={`share-${match.id}`}>Share this result</h2></div><button type="button" aria-label="Close result sharing" onClick={()=>dialog.current?.close()}>✕</button></div>
       <p>Choose a frame, then share the graphic to an app or download it and copy the caption.</p>
-      <div className={styles.controls}><label>Frame<select value={frame} onChange={e=>{setFrame(e.target.value as ArtworkStyle);setApprovedPreview("");setFeedback("");}}><option value="court">Night court</option><option value="editorial">Club editorial</option><option value="minimal">Clean line</option></select></label>
+      <fieldset className={styles.frames}>
+        <legend>Choose a template</legend>
+        <div>{(Object.keys(ARTWORK_STYLES) as ArtworkStyle[]).map(key=>
+          <button key={key} type="button" aria-pressed={frame===key} onClick={()=>{
+            if(frame===key)return;
+            setFrame(key);setApprovedPreview("");setFeedback("");
+          }}>
+            <span aria-hidden="true" style={{backgroundColor:ARTWORK_STYLES[key].background}}/>
+            {ARTWORK_STYLES[key].label}
+          </button>
+        )}</div>
+      </fieldset>
+      <div className={styles.controls}>
+        <label>Accent colour<select value={colour} onChange={e=>{setColour(e.target.value as ArtworkColour);setApprovedPreview("");setFeedback("");}}>{Object.entries(ARTWORK_COLOURS).map(([key,value])=><option value={key} key={key}>{value.label}</option>)}</select></label>
         <label>Size<select value={size} onChange={e=>{setSize(e.target.value as ArtworkSize);setApprovedPreview("");setFeedback("");}}>{Object.entries(ARTWORK_SIZES).map(([key,value])=><option value={key} key={key}>{value.label}</option>)}</select></label></div>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {open&&<img className={styles.artwork} src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(artwork.svg)}`} alt={`Result graphic: ${match.home} versus ${match.away}`}/>}

@@ -6,11 +6,12 @@ import type{SupabaseClient}from'@supabase/supabase-js';
 import RalloraLogo from '@/app/components/rallora-logo';
 import RalloraFooter from '@/app/components/rallora-footer';
 import ShareArtworkButton from '@/app/components/share-artwork-button';
-import{CLUB_TEMPLATES,CONNECTED_TEMPLATE_IDS,GALLERY_HEIGHTS,renderLeagueTemplate,type ConnectedTemplate,type GallerySize,type GalleryLeagueData}from'@/lib/social/gallery';
+import{CLUB_TEMPLATES,CONNECTED_TEMPLATE_IDS,GALLERY_HEIGHTS,renderClubTemplate,renderLeagueTemplate,type ConnectedTemplate,type GallerySize,type GalleryLeagueData}from'@/lib/social/gallery';
 import{loadLeagueSource,loadStudioSeasons,verifyStudioAccess,type StudioClub,type StudioSeason}from'@/lib/social/league-source';
 import{leagueRevision,selectLeagueContent,type LeagueContent,type SourceSelection}from'@/lib/social/league-content';
 import{downloadArtwork,loadArtworkLogo,prepareArtworkShare}from'@/lib/social/browser';
 import{formatSocialCaption,type SocialChannel}from'@/lib/social/channels';
+import{ARTWORK_COLOURS,type ArtworkColour}from'@/lib/social/studio';
 import{clubBrand}from'@/lib/social/club-brand';
 import styles from './social.module.css';
 type Props={client:SupabaseClient;club:StudioClub;userId:string;role:string;onNews:()=>void;onCampaigns:()=>void};
@@ -23,6 +24,7 @@ export default function LeagueStudio({client,club,userId,role,onNews,onCampaigns
   const[logo,setLogo]=useState(''),[clubLogo,setClubLogo]=useState(''),[assetError,setAssetError]=useState(''),[photo,setPhoto]=useState('');
   const[body,setBody]=useState(''),[approval,setApproval]=useState(''),[busy,setBusy]=useState(false),[feedback,setFeedback]=useState('');
   const[channel,setChannel]=useState<SocialChannel>('Instagram');
+ const [colour,setColour]=useState<ArtworkColour>('club');
   const activeRevision=useRef('');
   const activeLeague=useRef(seasonId);
   const handoffActive=useRef(false);
@@ -35,13 +37,13 @@ export default function LeagueStudio({client,club,userId,role,onNews,onCampaigns
   const selection:SourceSelection={kind,matchId,round,divisionId};
   const picked=source?selectLeagueContent(source,selection):null;
   const sourceRevision=source?leagueRevision(source,selection):'';
-  const brand=useMemo(()=>clubBrand(club,clubLogo),[club,clubLogo]);
+  const brand=useMemo(()=>clubBrand(club,clubLogo,ARTWORK_COLOURS[colour].colour),[club,clubLogo,colour]);
   const galleryData:GalleryLeagueData={season:source?.season??'',round:kind==='roundup'?round:picked?.matches[0]?.round,division:kind==='table'?source?.divisions.find(d=>d.id===divisionId)?.name:picked?.matches[0]?.division,
     matches:picked?.matches.map(m=>({id:m.id,home:m.home,away:m.away,h:m.homeScores,a:m.awayScores,division:m.division})),standings:picked?.standings};
   const available=allowedTemplates.filter(t=>kind==='result'?t.category==='Results':kind==='roundup'?t.category==='Roundups':t.category==='Tables');
   const artwork=picked?.hasContent?renderLeagueTemplate({template,size,brand,ralloraLogo:logo,photo,slide,data:galleryData}):null;
   const caption=body||artwork?.caption||'';
-  const revision=JSON.stringify({club:club.id,user:userId,source:sourceRevision,template,size,slide,photo,logo,clubLogo,caption,channel,seasonId,loading,error});
+  const revision=JSON.stringify({club:club.id,user:userId,source:sourceRevision,template,size,slide,photo,logo,clubLogo,caption,channel,colour,seasonId,loading,error});
   useLayoutEffect(()=>{activeRevision.current=revision;return()=>{activeRevision.current='';};},[revision]);
   const reviewed=approval===revision&&Boolean(artwork)&&source?.seasonId===seasonId&&!loading;
   const artworkUrl=artwork?`data:image/svg+xml;charset=utf-8,${encodeURIComponent(artwork.svg)}`:'';
@@ -49,7 +51,7 @@ export default function LeagueStudio({client,club,userId,role,onNews,onCampaigns
   const visibleMatches=source?.matches.filter(m=>`${m.home.join(' ')} ${m.away.join(' ')} ${m.division} ${m.round}`.toLowerCase().includes(search.toLowerCase()))??[];
   const clubPath=`/clubs/${encodeURIComponent(club.slug)}`;
   const clubUrl=(typeof window!=='undefined'?window.location.origin:'')+clubPath+`?view=${kind==='table'?'tables':'results'}&season=${encodeURIComponent(seasonId)}`;
-  const thumbnails=available.map(t=>({template:t,art:picked?.hasContent?renderLeagueTemplate({template:t.id as ConnectedTemplate,size:'square',brand,ralloraLogo:logo,photo,slide:0,data:galleryData}):null}));
+  const thumbnails=available.map(t=>({template:t,art:picked?.hasContent?renderLeagueTemplate({template:t.id as ConnectedTemplate,size:'square',brand,ralloraLogo:logo,photo,slide:0,data:galleryData}):renderClubTemplate({template:t.id,size:'square',brand,ralloraLogo:logo,sponsor:false})}));
   function changeKind(next:SourceSelection['kind']){setKind(next);setTemplate(next==='result'?'scoreboard':next==='roundup'?'grid':'table');setSlide(0);setBody('');setFeedback('');}
   function changeSource(update:()=>void){update();setSlide(0);setBody('');setFeedback('');}
   async function handoff(action:'graphic'|'caption'|'share'){
@@ -87,18 +89,19 @@ export default function LeagueStudio({client,club,userId,role,onNews,onCampaigns
     <div className={styles.types} role="group" aria-label="Content type">{(['result','roundup','table'] as const).map(k=><button type="button" key={k} aria-pressed={kind===k} onClick={()=>changeKind(k)}>{k==='result'?'Match results':k==='roundup'?'Round roundups':'League tables'}</button>)}</div>
     {loading&&<p className={styles.notice} role="status">Loading the complete league source…</p>}{error&&<p className={styles.notice} role="alert">{error}</p>}
     {!loading&&!error&&!seasons.length&&<p className={styles.notice}>Publish a league before preparing result or table artwork. You can still create club news.</p>}
-    {source&&source.seasonId===seasonId&&!loading&&!error&&<div className={styles.connectedGrid}><section className={styles.editor}>
+    {(!source||source.seasonId===seasonId)&&!loading&&!error&&<div className={styles.connectedGrid}><section className={styles.editor}>
       <span className={styles.step}>01 / CHOOSE YOUR CONTENT</span>
       {kind==='result'&&<><label className={styles.field}>Find a result<input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Player, division or round"/></label><label className={styles.field}>Confirmed result<select value={matchId} onChange={e=>changeSource(()=>setMatchId(e.target.value))}><option value="">Choose a result</option>{visibleMatches.map(m=><option value={m.id} key={m.id}>{m.division} · Round {m.round} · {m.home.join(' / ')} vs {m.away.join(' / ')}</option>)}</select></label></>}
       {kind==='roundup'&&<label className={styles.field}>Round<select value={round} onChange={e=>changeSource(()=>setRound(Number(e.target.value)))}>{!rounds.length&&<option value={0}>No confirmed results</option>}{rounds.map(r=><option value={r} key={r}>Round {r}</option>)}</select><span>Includes every confirmed, released result in this league and round. Extra results continue on additional pages.</span></label>}
-      {kind==='table'&&<label className={styles.field}>Division<select value={divisionId} onChange={e=>changeSource(()=>setDivisionId(e.target.value))}>{source.divisions.map(d=><option value={d.id} key={d.id}>{d.name}</option>)}</select><span>Uses the same points, score difference and pairing-name order as the league hub. Additional pairings continue on more pages.</span></label>}
-      {kind==='table'&&!source.tablesSafe&&<p className={styles.notice} role="alert">This table includes unreleased or incomplete source records. Table artwork is unavailable until the source can be verified.</p>}
+      {kind==='table'&&<label className={styles.field}>Division<select value={divisionId} onChange={e=>changeSource(()=>setDivisionId(e.target.value))}>{source?.divisions.map(d=><option value={d.id} key={d.id}>{d.name}</option>)}</select><span>Uses the same points, score difference and pairing-name order as the league hub. Additional pairings continue on more pages.</span></label>}
+      {kind==='table'&&source?.tablesSafe===false&&<p className={styles.notice} role="alert">This table includes unreleased or incomplete source records. Table artwork is unavailable until the source can be verified.</p>}
       {!picked?.hasContent&&<p className={styles.notice}>No verified content is available for this selection. Choose another source or refresh after results are confirmed.</p>}
-      <span className={styles.step}>02 / CHOOSE A DESIGN</span><div className={styles.templateGrid}>{thumbnails.map(({template:t,art})=><button type="button" key={t.id} aria-pressed={template===t.id} onClick={()=>{setTemplate(t.id as ConnectedTemplate);setSlide(0);}} disabled={!art}>{art&&<><img alt={`${t.name} preview`} src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(art.svg)}`}/></>}<strong>{t.name}</strong><span>{t.description}</span></button>)}</div>
+      <span className={styles.step}>02 / CHOOSE A DESIGN</span><div className={styles.templateGrid}>{thumbnails.map(({template:t,art})=><button type="button" key={t.id} aria-pressed={template===t.id} onClick={()=>{setTemplate(t.id as ConnectedTemplate);setSlide(0);}}>{art&&<><img alt={`${t.name} preview`} src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(art.svg)}`}/></>}<strong>{t.name}</strong><span>{t.description}{!picked?.hasContent&&' · Example'}</span></button>)}</div>
       {template==='photo'&&<label className={styles.field}>Club photo<input type="file" accept="image/png,image/jpeg" onChange={e=>{void choosePhoto(e.target.files?.[0]);e.target.value='';}}/><span>PNG or JPEG under 5 MB. Used for this session only; never uploaded or autosaved.</span>{photo&&<button type="button" onClick={()=>{photoSequence.current++;setPhoto('');}}>Remove photo</button>}</label>}
-      <p className={styles.disclaimer}>Your club name, logo and colours come from the club profile. Sponsor, registration, event and movement designs remain in the design preview until their data sources are connected. This workspace stays in memory; it is not a shared or saved draft.</p>
+      <p className={styles.disclaimer}>Your club name, logo and colours come from the club profile. See Club campaigns for registration, events, sponsors and promotions. This workspace stays in memory; it is not a shared or saved draft.</p>
     </section><section className={styles.preview}>
       <span className={styles.step}>03 / REVIEW & EXPORT</span><h2>{CLUB_TEMPLATES.find(t=>t.id===template)?.name}</h2>
+      <label className={styles.field}>Accent colour<select value={colour} onChange={e=>setColour(e.target.value as ArtworkColour)}>{Object.entries(ARTWORK_COLOURS).map(([key,value])=><option value={key} key={key}>{value.label}</option>)}</select></label>
       <label className={styles.field}>Graphic format<select value={size} onChange={e=>{setSize(e.target.value as GallerySize);setSlide(0);}}>{Object.entries(GALLERY_HEIGHTS).map(([k,h])=><option value={k} key={k}>{k[0].toUpperCase()+k.slice(1)} · 1080 × {h}</option>)}</select></label>
       {artwork&&<><img className={styles.artwork} alt={`${club.name} ${template} artwork`} src={artworkUrl} width={1080} height={GALLERY_HEIGHTS[size]}/>
       {artwork.slides>1&&<div className={styles.slideControls}><button type="button" disabled={slide===0} onClick={()=>setSlide(n=>n-1)}>← Previous</button><span>Page {slide+1} of {artwork.slides}</span><button type="button" disabled={slide>=artwork.slides-1} onClick={()=>setSlide(n=>n+1)}>Next →</button></div>}

@@ -55,7 +55,43 @@ export function renderClubTemplate(o:GalleryOptions):{svg:string;caption:string;
   const header=()=>{logo(64,80);multi(o.brand.name.toUpperCase(),174,83,26,24,2,ink,800);text('RALLORA LEAGUES',174,145,18,700,muted);};
   const tag=(value:string,y:number)=>{rect(64,y,Math.min(952,Math.max(350,value.length*10+44)),42,accent,21);multi(value,86,y+28,18,48,1,onAccent,800);};
   const footer=()=>{if(T==='poster'||T==='open')rect(0,H-150,1080,150,dark);line(64,H-140,1016,H-140,light?dark:'#FFFFFF',1);const asset=safeImage(o.ralloraLogo);if(asset){rect(54,H-120,206,65,'#061A39',8);image(asset,65,H-113,180,45);}else text('RALLORA',64,H-76,27,900,ink);text(o.sponsor?'SUPPORTED BY NORTHLINE':'YOUR CLUB. YOUR GAME.',1016,H-82,20,750,muted,'text-anchor="end"');};
-  const matchRows=(index:number,x:number,y:number,w:number,h:number,compact=false)=>{const r=results[index];if(!r)return;rect(x,y,w,h,light?'#FFFFFF':'#FFFFFF',18,`opacity="${light?'.85':'.08'}"`);text(r.division,x+25,y+35,19,750,muted);const font=compact?24:35,first=y+(compact?77:105),gap=compact?95:140;for(const[side,names,scores,row]of [['HOME',r.home,r.h,0],['AWAY',r.away,r.a,1]]as const){text(side,x+25,first+row*gap-18,14,750,muted);const label=compact&&w<600&&names.join(' / ').length>34?names.map(name=>{const words=name.trim().split(/\s+/);return words.length>1?`${Array.from(words[0])[0]}. ${words[words.length-1]}`:name;}).join(' / '):names.join(' / ');multi(label,x+25,first+row*gap+22,font,compact?(w<600?17:42):25,2,ink,750);scores.forEach((score,i)=>text(score,x+w-145+i*43,first+row*gap+34,compact?29:44,850));}};
+  const matchRows = (index: number, x: number, y: number, w: number, h: number, compact = false) => {
+    const result = results[index];
+    if (!result) return;
+    rect(x, y, w, h, '#FFFFFF', 18, `opacity="${light ? '.85' : '.08'}"`);
+    text(result.division, x + 25, y + 35, 19, 750, muted);
+    const setCount = Math.max(result.h.length, result.a.length);
+    const spacing = Math.min(compact ? 50 : 85, w * .36 / Math.max(setCount, 1));
+    const column = (set: number) => x + w - 18 - spacing * (setCount - set - .5);
+    const first = y + (compact ? 77 : 105);
+    const gap = compact ? Math.min(95, (h - 60) / 2) : 140;
+    for (let set = 0; set < setCount; set++) {
+      const center = column(set);
+      rect(center - spacing * .44, y + 47, spacing * .88, h - 59, ink, 7, 'opacity=".07"');
+      text(`SET ${set + 1}`, center, y + 65, Math.min(19, spacing * .28), 750, muted, 'text-anchor="middle"');
+    }
+    for (const [side, names, scores, row] of [['HOME', result.home, result.h, 0], ['AWAY', result.away, result.a, 1]] as const) {
+      const rowY = first + row * gap;
+      text(side, x + 25, rowY - 14, 14, 750, muted);
+      const maxNameWidth = w - spacing * setCount - 66;
+      const font = compact ? 23 : 35;
+      const columns = Math.min(compact ? 38 : 28, Math.floor(maxNameWidth / (font * .65)));
+      if (compact && w < 600 && names.join(' / ').length > 34) {
+        names.slice(0, 2).forEach((name, player) => {
+          const words = name.trim().split(/\s+/);
+          const shortened = words.length > 1 ? `${Array.from(words[0])[0]}. ${words[words.length - 1]}` : name;
+          const label = Array.from(shortened);
+          text(label.length > columns ? label.slice(0, columns - 1).join('') + '…' : shortened,
+            x + 25, rowY + 17 + player * 25, font, 750);
+        });
+      } else {
+        multi(names.join(' / '), x + 25, rowY + 17, font, columns, 2, ink, 750);
+      }
+      for (let set = 0; set < setCount; set++) {
+        text(scores[set] ?? '–', column(set), rowY + 19, Math.min(compact ? 31 : 48, spacing * .63), 850, ink, 'text-anchor="middle"');
+      }
+    }
+  };
   p.push(`<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="${H}" viewBox="0 0 1080 ${H}"><defs><linearGradient id="fade" x2="0" y2="1"><stop stop-color="${dark}" stop-opacity="0"/><stop offset="1" stop-color="${dark}"/></linearGradient></defs><rect width="1080" height="${H}" fill="${light?cream:dark}"/><g font-family="Arial,Helvetica,sans-serif">`);
   let caption='';let slides=1;
   if(o.campaign){
