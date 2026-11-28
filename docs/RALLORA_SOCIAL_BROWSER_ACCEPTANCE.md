@@ -20,11 +20,14 @@ Status: blocked locally on 21 November 2026 by Chromium socket restrictions. Run
 - Verify event cards do not invent times/prices; draft/cancelled/past events are absent. Verify sponsor scope and optional-source errors. Verify promotions come from stored active-cycle links, not current standings or private next-cycle drafts.
 - Revoke the role, suspend the club or switch account while reviewing. Handoff must stop. Re-login must not restore another user's private working state.
 - Block clipboard/download permission and simulate source/network errors. Feedback must not claim a successful copy, download or publication.
+- On iPhone Safari and Android Chrome, use Share to apps then Open share menu for a league post, campaign and club news post. Check the selected PNG and caption for WhatsApp, Facebook, Instagram and TikTok when each appears. Verify that Download graphic and Copy caption remain available if the app is missing or drops the caption.
+- Between the two taps, change the design or permissions, close the workspace, let the share check expire, and let a registration deadline expire. Verify that edited, expired or locally invalidated shares require a fresh check before opening the menu.
+- Dismiss the share menu and retry. In a browser without file sharing, confirm the manual handoff remains usable.
 - Confirm session-only workspace behaviour, photo removal on league change and the legacy news editor's separate draft restoration/clear/expiry behaviour.
 
 ## Player sharing
 
-- Open a public confirmed/released result. Use the share dialog by keyboard and on mobile, inspect each supported size/frame and download PNG/copy caption.
+- Open a public confirmed/released result. Use the share dialog by keyboard and on mobile, inspect each supported size/frame and test the native share menu, PNG download and caption copy.
 - Confirm a pending/disputed/future/cancelled/unpublished fixture cannot be handed off. Correct scores/names while the dialog is open and verify rejection.
 - Check long names, zero values, draws and non-numeric outcomes. No contacts, precise booking information or private chat enters artwork/captions.
 

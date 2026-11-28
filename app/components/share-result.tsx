@@ -4,7 +4,8 @@ import {createClient} from "@/lib/supabase";
 import {fixturePlayerLabel} from "@/lib/fixture-rosters";
 import {scoreSets} from "@/lib/leagues/scores";
 import {ARTWORK_SIZES,createArtwork,type ArtworkSize,type ArtworkStyle,type StudioMatch} from "@/lib/social/studio";
-import {downloadArtwork,loadArtworkLogo} from "@/lib/social/browser";
+import {downloadArtwork,loadArtworkLogo,prepareArtworkShare} from "@/lib/social/browser";
+import ShareArtworkButton from "./share-artwork-button";
 import styles from "./share-result.module.css";
 
 /** Shares the public result, not a claim that the visitor played in it. */
@@ -24,7 +25,7 @@ export default function ShareResult({club,match}:{club:{id:string;slug:string;na
   useEffect(()=>{if(!open)return;let active=true;loadArtworkLogo().then(data=>{if(active)setLogo(data)}).catch(()=>{if(active)setFeedback("Brand artwork could not load. Close and reopen to try again.")});return()=>{active=false}},[open]);
   const artwork=createArtwork({club:club.name,accent:club.primary_color??"#00B0FE",title:`${match.division} · Match result`,body:"",size,style:frame,matches:[match],logoData:logo});
   const caption=`${club.name} · ${match.season}\n${match.home} vs ${match.away}\n${match.score}\nRound ${match.week} · ${match.division}`;
-  async function handoff(action:"graphic"|"caption") {
+  async function handoff(action:"graphic"|"caption"|"share") {
     const review=currentReview.current;
     if(busy||!review)return;
     const isCurrent=()=>currentReview.current===review&&Boolean(dialog.current?.open);
@@ -66,7 +67,9 @@ export default function ShareResult({club,match}:{club:{id:string;slug:string;na
       else {
         const url=new URL(club.slug==="gsm-padel"?"/clubs/gsm-padel/overview":`/clubs/${encodeURIComponent(club.slug)}`,window.location.origin);
         url.searchParams.set("view","results");url.searchParams.set("season",match.seasonId);
-        await navigator.clipboard.writeText(`${caption}\n\n${url}`);
+        const text=`${caption}\n\n${url}`;
+        if(action==="share")return await prepareArtworkShare(artwork.svg,ARTWORK_SIZES[size].height,`rallora-${club.slug}-result-${size}.png`,text,isCurrent);
+        await navigator.clipboard.writeText(text);
       }
       if(isCurrent())setFeedback(action==="graphic"?"Graphic downloaded. Copy the caption to share alongside it.":"Caption copied. Paste it into your social post.");
     } catch(error){
@@ -78,13 +81,14 @@ export default function ShareResult({club,match}:{club:{id:string;slug:string;na
   return <><button className={styles.open} type="button" onClick={()=>{setOpen(true);setApprovedPreview("");setFeedback("");dialog.current?.showModal();}}>Share result ↗</button>
     <dialog ref={dialog} className={styles.dialog} onClose={()=>{setOpen(false);setApprovedPreview("");}} aria-labelledby={`share-${match.id}`}>
       <div className={styles.heading}><div><small>RALLORA · PLAYER SHARING</small><h2 id={`share-${match.id}`}>Share this result</h2></div><button type="button" aria-label="Close result sharing" onClick={()=>dialog.current?.close()}>✕</button></div>
-      <p>Choose a frame, download your graphic and copy the caption. You decide where to post.</p>
+      <p>Choose a frame, then share the graphic to an app or download it and copy the caption.</p>
       <div className={styles.controls}><label>Frame<select value={frame} onChange={e=>{setFrame(e.target.value as ArtworkStyle);setApprovedPreview("");setFeedback("");}}><option value="court">Night court</option><option value="editorial">Club editorial</option><option value="minimal">Clean line</option></select></label>
         <label>Size<select value={size} onChange={e=>{setSize(e.target.value as ArtworkSize);setApprovedPreview("");setFeedback("");}}>{Object.entries(ARTWORK_SIZES).map(([key,value])=><option value={key} key={key}>{value.label}</option>)}</select></label></div>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {open&&<img className={styles.artwork} src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(artwork.svg)}`} alt={`Result graphic: ${match.home} versus ${match.away}`}/>}
       <p className={styles.caption}>{caption}</p>
       <label className={styles.review}><input type="checkbox" checked={reviewed} onChange={e=>setApprovedPreview(e.target.checked?preview:"")}/>I’ve checked the result and that it’s appropriate to share the named players.</label>
+      {open&&<ShareArtworkButton key={reviewed?preview:""} className={styles.share} disabled={!reviewed||!logo||busy} prepare={()=>handoff("share")}/>}
       <div className={styles.actions}><button type="button" disabled={!reviewed||!logo||busy} onClick={()=>void handoff("graphic")}>{busy?"Checking result…":"Download graphic"}</button><button type="button" disabled={!reviewed||busy} onClick={()=>void handoff("caption")}>Copy caption</button></div>
       {feedback&&<p role="status">{feedback}</p>}
     </dialog></>;

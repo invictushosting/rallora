@@ -1,15 +1,17 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import RalloraFooter from "@/app/components/rallora-footer";
 import RalloraLogo from "@/app/components/rallora-logo";
+import ShareArtworkButton from "@/app/components/share-artwork-button";
 import { createClient } from "@/lib/supabase";
 import styles from "./social.module.css";
 import { ARTWORK_SIZES, createArtwork, preparePost, resultFingerprint, roundMatches, type StudioMatch, type ArtworkStyle } from "@/lib/social/studio";
 import { scoreSets } from "@/lib/leagues/scores";
-import { downloadArtwork, loadArtworkLogo } from "@/lib/social/browser";
+import { downloadArtwork, loadArtworkLogo, prepareArtworkShare } from "@/lib/social/browser";
+import { verifyStudioAccess } from "@/lib/social/league-source";
 import {
   SOCIAL_CHANNELS, formatSocialCaption, shortenSocial,
   type SocialChannel,
@@ -289,6 +291,12 @@ export default function ClubSocialStudio() {
   const artwork = createArtwork({ club: ready?.club.name ?? "", accent: colour(ready?.club.primary_color ?? null),
     title, body, size: graphicSize, style: artStyle, matches: sourceMatches, logoData });
   const artworkUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(artwork.svg)}`;
+  const shareRevision = JSON.stringify({activeKey, title, body, type, matchId, graphicSize, artStyle, selected, sourceFingerprint, logoData, clubUrl});
+  const shareReview = useRef<object | null>(null);
+  useLayoutEffect(() => {
+    shareReview.current = exportReady ? {} : null;
+    return () => { shareReview.current = null; };
+  }, [exportReady, shareRevision]);
 
   useEffect(() => { setReviewed(false); }, [title, body, type, matchId, graphicSize, artStyle, selected, sourceFingerprint]);
   useEffect(() => {
@@ -358,6 +366,37 @@ export default function ClubSocialStudio() {
       if (error instanceof Error && error.name !== "AbortError") {
         setFeedback("Could not open sharing. Copy a channel version instead.");
       }
+    }
+  }
+
+  async function prepareGraphicShare() {
+    const review = shareReview.current;
+    if (!ready || busy || !review || !logoData || artError) return;
+    const isCurrent = () => shareReview.current === review;
+    setBusy(true);
+    setFeedback("");
+    try {
+      await verifyStudioAccess(supabase, ready.club.id, ready.userId);
+      const {data: club, error} = await supabase.from("clubs").select("name,primary_color")
+        .eq("id", ready.club.id).eq("is_active", true).maybeSingle();
+      if (error || !club || club.name !== ready.club.name || club.primary_color !== ready.club.primary_color) {
+        throw new Error("Club branding could not be confirmed. Refresh the page and review the design again.");
+      }
+      if (!(await checkSource()) || !isCurrent()) return;
+      return await prepareArtworkShare(
+        artwork.svg,
+        GRAPHICS[graphicSize].height,
+        `rallora-${ready.club.slug}-${type}-${graphicSize}.png`,
+        formatSocialCaption(selected[0], title, body, clubUrl),
+        isCurrent,
+      );
+    } catch (error) {
+      if (isCurrent()) {
+        setReviewed(false);
+        setFeedback(error instanceof Error ? error.message : "Could not prepare this graphic.");
+      }
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -505,6 +544,8 @@ export default function ClubSocialStudio() {
             </select>
           </label>
           <label className={styles.reviewCheck}><input type="checkbox" checked={reviewed} onChange={e=>setReviewed(e.target.checked)}/><span>I’ve checked the artwork, captions and permission to share the named players.</span></label>
+          <ShareArtworkButton key={exportReady ? shareRevision : ""} className={styles.deviceShare}
+            disabled={busy || !exportReady || !logoData || Boolean(artError)} prepare={prepareGraphicShare}/>
           <button type="button" className={styles.download}
             disabled={busy || !exportReady || !logoData || Boolean(artError)} onClick={() => { void downloadGraphic(); }}>
             {busy ? "Preparing graphic…" : "Download branded post graphic ↓"}

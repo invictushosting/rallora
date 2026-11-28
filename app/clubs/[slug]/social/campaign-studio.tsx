@@ -5,12 +5,13 @@ import Link from'next/link';
 import type{SupabaseClient}from'@supabase/supabase-js';
 import RalloraLogo from'@/app/components/rallora-logo';
 import RalloraFooter from'@/app/components/rallora-footer';
+import ShareArtworkButton from '@/app/components/share-artwork-button';
 import{loadClubCampaigns}from'@/lib/social/campaign-source';
 import{campaignRevision,campaignClockValid,type Campaign,type CampaignKind}from'@/lib/social/campaign-content';
 import{GALLERY_HEIGHTS,renderCampaignTemplate,type GallerySize}from'@/lib/social/gallery';
 import{clubBrand}from'@/lib/social/club-brand';
 import{verifyStudioAccess,type StudioClub}from'@/lib/social/league-source';
-import{downloadArtwork,loadArtworkLogo}from'@/lib/social/browser';
+import{downloadArtwork,loadArtworkLogo,prepareArtworkShare}from'@/lib/social/browser';
 import{formatSocialCaption,type SocialChannel}from'@/lib/social/channels';
 import styles from'./social.module.css';
 type Props={client:SupabaseClient;club:StudioClub;userId:string;role:string;onLeague:()=>void};
@@ -33,7 +34,7 @@ export default function CampaignStudio({client,club,userId,role,onLeague}:Props)
  const origin=typeof window!=='undefined'?window.location.origin:'';
  const id=campaign?.id.slice((campaign?.id.indexOf(':')??0)+1)??'';
  const path=kind==='open'||kind==='deadline'?`/clubs/${encodeURIComponent(club.slug)}/register?season=${encodeURIComponent(id)}`:kind==='event'?`/clubs/${encodeURIComponent(club.slug)}/events`:club.slug==='gsm-padel'?'/clubs/gsm-padel/overview':`/clubs/${encodeURIComponent(club.slug)}`;
- async function handoff(action:'graphic'|'caption'){
+ async function handoff(action:'graphic'|'caption'|'share'){
   if(!reviewed||!campaign||!artwork||busy||lock.current)return;lock.current=true;setBusy(true);setFeedback('');const approved=revision,baseline=campaignRevision(campaign);
   try{
    await verifyStudioAccess(client,club.id,userId);
@@ -43,8 +44,18 @@ export default function CampaignStudio({client,club,userId,role,onLeague}:Props)
    if(!updated||campaignRevision(updated)!==baseline){setCampaigns(fresh.campaigns);setNotices(fresh.notices);setBody('');setSlide(0);setApproval('');throw new Error('The campaign changed, expired or is no longer publishable. Refresh the selection and review the current details.');}
    if(revisionRef.current!==approved)throw new Error('This draft changed. Review it again before sharing.');
    if(!campaignClockValid(updated,club.id))throw new Error('Registration timing changed. Refresh this campaign before sharing.');
-   if(action==='graphic'){if(!graphicsReady)throw new Error('Brand artwork must finish loading before exporting.');await downloadArtwork(artwork.svg,GALLERY_HEIGHTS[size],`rallora-${club.slug}-${kind}-${size}-${slide+1}.png`,()=>revisionRef.current===approved&&campaignClockValid(updated,club.id));setFeedback(`Graphic ${slide+1} of ${artwork.slides} downloaded. Nothing published.`);}
-   else{await navigator.clipboard.writeText(formatSocialCaption(channel,'',caption,origin+path));setFeedback(`${channel} caption copied. Publish through your own account.`);}
+   const formattedCaption=formatSocialCaption(channel,'',caption,origin+path);
+   if(action==='caption'){
+    await navigator.clipboard.writeText(formattedCaption);
+    setFeedback(`${channel} caption copied. Publish through your own account.`);
+    return;
+   }
+   if(!graphicsReady)throw new Error('Brand artwork must finish loading before sharing.');
+   const filename=`rallora-${club.slug}-${kind}-${size}-${slide+1}.png`;
+   const isCurrent=()=>revisionRef.current===approved&&campaignClockValid(updated,club.id);
+   if(action==='share')return await prepareArtworkShare(artwork.svg,GALLERY_HEIGHTS[size],filename,formattedCaption,isCurrent);
+   await downloadArtwork(artwork.svg,GALLERY_HEIGHTS[size],filename,isCurrent);
+   setFeedback(`Graphic ${slide+1} of ${artwork.slides} downloaded. Nothing published.`);
   }catch(e){setApproval('');setFeedback(e instanceof Error?e.message:'Could not verify this campaign.');}finally{lock.current=false;setBusy(false);}
  }
  return <main className={styles.page}><div className={styles.shell}><header className={styles.header}><Link href="/" aria-label="Rallora home"><RalloraLogo width={190}/></Link><nav><button type="button" className={styles.studioNavButton} onClick={onLeague}>← League gallery</button><Link href={`/clubs/${encodeURIComponent(club.slug)}/admin`}>Club dashboard</Link></nav></header>
@@ -55,7 +66,9 @@ export default function CampaignStudio({client,club,userId,role,onLeague}:Props)
  {!campaign&&<p className={styles.notice}>{kind==='open'||kind==='deadline'?'No published registration is currently open for this design. Deadlines require a saved closing time.':kind==='event'?'No upcoming published club event is available.':kind==='partner'?'No active sponsor with a verified club, league, division or event scope is available.':'No verified promotion or relegation records are available for an active cycle. Private drafts and changed pairings are excluded.'}</p>}
  {campaign&&<div className={styles.sourceSummary}><strong>{campaign.title}</strong><span>{campaign.detail}</span>{campaign.dateLabel&&<span>{campaign.dateLabel}</span>}</div>}
  <p className={styles.disclaimer}>Dates and announcements come from club records. A countdown is checked again before export. Event artwork does not invent a time, booking availability or price. Movement posts use recorded active-cycle changes, not predicted standings. This workspace is session-only and does not publish or schedule posts.</p></section><section className={styles.preview}><span className={styles.step}>02 / REVIEW & EXPORT</span><h2>{labels[kind]}</h2><label className={styles.field}>Graphic format<select value={size} onChange={e=>{setSize(e.target.value as GallerySize);setSlide(0);}}>{Object.entries(GALLERY_HEIGHTS).map(([k,h])=><option value={k} key={k}>{k} · 1080 × {h}</option>)}</select></label>
- {artwork&&<><img className={styles.artwork} src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(artwork.svg)}`} alt={`${club.name} ${labels[kind]} artwork`} width={1080} height={GALLERY_HEIGHTS[size]}/>{artwork.slides>1&&<div className={styles.slideControls}><button type="button" disabled={slide===0} onClick={()=>setSlide(n=>n-1)}>← Previous</button><span>Page {slide+1} of {artwork.slides}</span><button type="button" disabled={slide>=artwork.slides-1} onClick={()=>setSlide(n=>n+1)}>Next →</button></div>}<label className={styles.field}>Caption<textarea value={caption} onChange={e=>setBody(e.target.value)} rows={7} maxLength={20000}/></label><label className={styles.field}>Caption channel<select value={channel} onChange={e=>setChannel(e.target.value as SocialChannel)}>{['Instagram','Facebook','WhatsApp'].map(c=><option key={c}>{c}</option>)}</select></label><pre className={styles.captionPreview}>{formatSocialCaption(channel,'',caption,origin+path)}</pre><label className={styles.reviewCheck}><input type="checkbox" checked={reviewed} onChange={e=>setApproval(e.target.checked?revision:'')}/><span>I’ve checked this page, the current facts, caption and permission to share the named people and sponsor artwork.</span></label><button type="button" className={styles.download} disabled={!graphicsReady||busy} onClick={()=>void handoff('graphic')}>{busy?'Checking current source…':`Download ${artwork.slides>1?'page '+(slide+1):'graphic'} ↓`}</button><button type="button" className={styles.deviceShare} disabled={!reviewed||busy} onClick={()=>void handoff('caption')}>Copy {channel} caption</button></>}
+ {artwork&&<><img className={styles.artwork} src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(artwork.svg)}`} alt={`${club.name} ${labels[kind]} artwork`} width={1080} height={GALLERY_HEIGHTS[size]}/>{artwork.slides>1&&<div className={styles.slideControls}><button type="button" disabled={slide===0} onClick={()=>setSlide(n=>n-1)}>← Previous</button><span>Page {slide+1} of {artwork.slides}</span><button type="button" disabled={slide>=artwork.slides-1} onClick={()=>setSlide(n=>n+1)}>Next →</button></div>}<label className={styles.field}>Caption<textarea value={caption} onChange={e=>setBody(e.target.value)} rows={7} maxLength={20000}/></label><label className={styles.field}>Caption channel<select value={channel} onChange={e=>setChannel(e.target.value as SocialChannel)}>{['Instagram','Facebook','WhatsApp'].map(c=><option key={c}>{c}</option>)}</select></label><pre className={styles.captionPreview}>{formatSocialCaption(channel,'',caption,origin+path)}</pre><label className={styles.reviewCheck}><input type="checkbox" checked={reviewed} onChange={e=>setApproval(e.target.checked?revision:'')}/><span>I’ve checked this page, the current facts, caption and permission to share the named people and sponsor artwork.</span></label>
+ <ShareArtworkButton key={reviewed?revision:''} className={styles.deviceShare} disabled={!graphicsReady||busy} prepare={()=>handoff('share')}/>
+ <button type="button" className={styles.download} disabled={!graphicsReady||busy} onClick={()=>void handoff('graphic')}>{busy?'Checking current source…':`Download ${artwork.slides>1?'page '+(slide+1):'graphic'} ↓`}</button><button type="button" className={styles.deviceShare} disabled={!reviewed||busy} onClick={()=>void handoff('caption')}>Copy {channel} caption</button></>}
  {(assetError||partnerError)&&<p className={styles.notice} role="alert">{assetError||partnerError}</p>}{feedback&&<p className={styles.feedback} role="status">{feedback}</p>}
  </section></div>}<RalloraFooter club={club.slug} note="Manual export only. Your social accounts are not connected."/></div></main>;
 }

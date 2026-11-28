@@ -5,10 +5,11 @@ import Link from 'next/link';
 import type{SupabaseClient}from'@supabase/supabase-js';
 import RalloraLogo from '@/app/components/rallora-logo';
 import RalloraFooter from '@/app/components/rallora-footer';
+import ShareArtworkButton from '@/app/components/share-artwork-button';
 import{CLUB_TEMPLATES,CONNECTED_TEMPLATE_IDS,GALLERY_HEIGHTS,renderLeagueTemplate,type ConnectedTemplate,type GallerySize,type GalleryLeagueData}from'@/lib/social/gallery';
 import{loadLeagueSource,loadStudioSeasons,verifyStudioAccess,type StudioClub,type StudioSeason}from'@/lib/social/league-source';
 import{leagueRevision,selectLeagueContent,type LeagueContent,type SourceSelection}from'@/lib/social/league-content';
-import{downloadArtwork,loadArtworkLogo}from'@/lib/social/browser';
+import{downloadArtwork,loadArtworkLogo,prepareArtworkShare}from'@/lib/social/browser';
 import{formatSocialCaption,type SocialChannel}from'@/lib/social/channels';
 import{clubBrand}from'@/lib/social/club-brand';
 import styles from './social.module.css';
@@ -51,7 +52,7 @@ export default function LeagueStudio({client,club,userId,role,onNews,onCampaigns
   const thumbnails=available.map(t=>({template:t,art:picked?.hasContent?renderLeagueTemplate({template:t.id as ConnectedTemplate,size:'square',brand,ralloraLogo:logo,photo,slide:0,data:galleryData}):null}));
   function changeKind(next:SourceSelection['kind']){setKind(next);setTemplate(next==='result'?'scoreboard':next==='roundup'?'grid':'table');setSlide(0);setBody('');setFeedback('');}
   function changeSource(update:()=>void){update();setSlide(0);setBody('');setFeedback('');}
-  async function handoff(action:'graphic'|'caption'){
+  async function handoff(action:'graphic'|'caption'|'share'){
     if(!reviewed||!source||source.seasonId!==seasonId||!artwork||busy||handoffActive.current)return;
     handoffActive.current=true;
     const approved=revision,baseline=sourceRevision;setBusy(true);setFeedback('');
@@ -64,11 +65,18 @@ export default function LeagueStudio({client,club,userId,role,onNews,onCampaigns
       const fresh=await loadLeagueSource(client,club.id,seasonId);
       if(leagueRevision(fresh,selection)!==baseline){setSource(fresh);setBody('');setApproval('');setSlide(0);throw new Error('League data changed. The artwork and caption have been rebuilt. Review them before sharing.');}
       if(activeRevision.current!==approved)throw new Error('This draft changed. Review it again before sharing.');
-      if(action==='graphic'){
-        if(!logo||assetError)throw new Error('Brand artwork must finish loading before exporting.');
-        await downloadArtwork(artwork.svg,GALLERY_HEIGHTS[size],`rallora-${club.slug}-${template}-${size}-${slide+1}.png`,()=>activeRevision.current===approved);
-        setFeedback(`Graphic ${slide+1} of ${artwork.slides} downloaded. Copy the caption to share alongside it.`);
-      }else{await navigator.clipboard.writeText(formatSocialCaption(channel,'',caption,clubUrl));setFeedback(`${channel} caption copied. Publish it through your own account.`);}
+      const formattedCaption=formatSocialCaption(channel,'',caption,clubUrl);
+      if(action==='caption'){
+        await navigator.clipboard.writeText(formattedCaption);
+        setFeedback(`${channel} caption copied. Publish it through your own account.`);
+        return;
+      }
+      if(!logo||assetError||(template==='photo'&&!photo))throw new Error('Brand artwork and any required photo must finish loading before sharing.');
+      const filename=`rallora-${club.slug}-${template}-${size}-${slide+1}.png`;
+      const isCurrent=()=>activeRevision.current===approved;
+      if(action==='share')return await prepareArtworkShare(artwork.svg,GALLERY_HEIGHTS[size],filename,formattedCaption,isCurrent);
+      await downloadArtwork(artwork.svg,GALLERY_HEIGHTS[size],filename,isCurrent);
+      setFeedback(`Graphic ${slide+1} of ${artwork.slides} downloaded. Copy the caption to share alongside it.`);
     }catch(e){setApproval('');setFeedback(e instanceof Error?e.message:'Could not verify this content. Please retry.');}finally{handoffActive.current=false;setBusy(false);}
   }
   async function choosePhoto(file?:File){if(!file)return;if(!['image/png','image/jpeg'].includes(file.type)||file.size>5*1024*1024){setFeedback('Choose a PNG or JPEG under 5 MB.');return;}const selectedLeague=seasonId,photoRequest=++photoSequence.current;const url=URL.createObjectURL(file);try{const img=new Image();await new Promise<void>((resolve,reject)=>{img.onload=()=>resolve();img.onerror=()=>reject(new Error('Could not read this photo.'));img.src=url;});if(img.naturalWidth*img.naturalHeight>40000000)throw new Error('This image is too large. Choose a smaller photo.');const canvas=document.createElement('canvas'),scale=Math.min(1,1600/Math.max(img.naturalWidth,img.naturalHeight));canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));const context=canvas.getContext('2d');if(!context)throw new Error('Photo editing is unavailable in this browser.');context.drawImage(img,0,0,canvas.width,canvas.height);if(activeLeague.current!==selectedLeague||photoRequest!==photoSequence.current)return;setPhoto(canvas.toDataURL('image/jpeg',.9));setFeedback('Photo loaded for this session only. Check permission before sharing it.');}catch(e){setFeedback(e instanceof Error?e.message:'Could not read the photo.');}finally{URL.revokeObjectURL(url);}}
@@ -99,6 +107,7 @@ export default function LeagueStudio({client,club,userId,role,onNews,onCampaigns
       <label className={styles.field}>Caption channel<select value={channel} onChange={e=>setChannel(e.target.value as SocialChannel)}>{(['Instagram','Facebook','WhatsApp'] as const).map(c=><option key={c}>{c}</option>)}</select></label>
       <pre className={styles.captionPreview}>{formatSocialCaption(channel,'',caption,clubUrl)}</pre>
       <label className={styles.reviewCheck}><input type="checkbox" checked={reviewed} onChange={e=>setApproval(e.target.checked?revision:'')}/><span>I’ve checked this page, the caption and permission to share the named players and any photo.</span></label>
+      <ShareArtworkButton key={reviewed?revision:''} className={styles.deviceShare} disabled={!reviewed||busy||!logo||Boolean(assetError)||(template==='photo'&&!photo)} prepare={()=>handoff('share')}/>
       <button type="button" className={styles.download} disabled={!reviewed||busy||!logo||Boolean(assetError)||(template==='photo'&&!photo)} onClick={()=>void handoff('graphic')}>{busy?'Checking current source…':`Download ${artwork.slides>1?`page ${slide+1}`:'graphic'} ↓`}</button>
       {template==='photo'&&!photo&&<p className={styles.notice}>Choose a club photo before exporting this photo-led design.</p>}
       <button type="button" className={styles.deviceShare} disabled={!reviewed||busy} onClick={()=>void handoff('caption')}>Copy {channel} caption</button></>}
