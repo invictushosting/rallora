@@ -4,7 +4,7 @@ import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {useRouter} from "next/navigation";
 import RalloraLogo from "@/app/components/rallora-logo";
 import {createClient} from "@/lib/supabase";
-import {loginDestinations,type ClubRole,type LoginDestination} from "@/lib/login-destinations";
+import {loginDestinations,socialStudioDestination,type ClubRole,type LoginDestination} from "@/lib/login-destinations";
 import styles from "./login.module.css";
 
 export default function LoginPage(){
@@ -31,6 +31,12 @@ export default function LoginPage(){
       if(platform.error||memberships.error||roster.error)throw new Error("We couldn’t load your club access. Please try again.");
       const links=loginDestinations(Boolean(platform.data),(memberships.data??[]) as unknown as ClubRole[],(roster.data??[]) as unknown as ClubRole[]);
       setDestinations(links);
+      const studio = socialStudioDestination(new URLSearchParams(window.location.search).get("studio"), Boolean(platform.data), links);
+      if (studio) {
+        if (studio.allowed) router.replace(studio.href);
+        else setError("This account doesn’t have access to that club’s Social Studio. Use a club owner, admin or organiser account.");
+        return;
+      }
       if(links.length===1)router.replace(links[0].href);
     }catch(caught){if(version===loadVersion.current)setError(caught instanceof Error?caught.message:"We couldn’t load your account. Please try again.")}
     finally{if(version===loadVersion.current)setLoading(false)}

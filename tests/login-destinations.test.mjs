@@ -1,7 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {loginDestinations} from '../lib/login-destinations.ts';
+import {loginDestinations,socialStudioDestination} from '../lib/login-destinations.ts';
 const club={slug:'club-a',name:'Club A',is_active:true};
+test('Social Studio sign-in returns only managers of the requested club and platform admins',()=>{
+ const manager=loginDestinations(false,[{role:'organiser',clubs:club}],[]);
+ const player=loginDestinations(false,[],[{role:'player',clubs:club}]);
+ assert.deepEqual(socialStudioDestination('club-a',false,manager),{href:'/clubs/club-a/social',allowed:true});
+ assert.equal(socialStudioDestination('club-a',false,player).allowed,false);
+ assert.equal(socialStudioDestination('club-b',false,manager).allowed,false);
+ assert.equal(socialStudioDestination('club-b',true,[]).allowed,true);
+ for (const input of [null,'//another.example','https://another.example','../club-a','club-a%2fsocial']) {
+   assert.equal(socialStudioDestination(input,true,[]),null);
+ }
+});
 test('player and captain accounts go to their own club areas',()=>{
  assert.deepEqual(loginDestinations(false,[],[{role:'player',clubs:club}]),[{href:'/clubs/club-a/captain',club:'Club A',label:'Match centre'}]);
  const links=loginDestinations(false,[],[{role:'player',clubs:club},{role:'captain',clubs:club},{role:'captain',clubs:club}]);

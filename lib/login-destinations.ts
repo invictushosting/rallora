@@ -2,6 +2,13 @@ export type ClubLink = {slug:string;name:string;is_active:boolean};
 export type ClubRole = {role:string;clubs:ClubLink|null};
 export type LoginDestination = {href:string;club:string;label:string};
 
+export function socialStudioDestination(slug: string | null, platformAdmin: boolean, destinations: LoginDestination[]) {
+  if (!slug || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return null;
+  const clubPath = `/clubs/${slug}`;
+  const allowed = platformAdmin || destinations.some(destination => destination.href === `${clubPath}/admin`);
+  return {href: `${clubPath}/social`, allowed};
+}
+
 // Navigation hints only: each destination still enforces its own permissions.
 export function loginDestinations(platformAdmin:boolean,memberships:ClubRole[],roster:ClubRole[]):LoginDestination[] {
   const links=new Map<string,LoginDestination>();
