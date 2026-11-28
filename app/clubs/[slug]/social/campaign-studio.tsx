@@ -33,7 +33,7 @@ export default function CampaignStudio({client,club,userId,role,onLeague}:Props)
  const reviewed=approval===revision&&!loading&&Boolean(campaign),graphicsReady=reviewed&&Boolean(logo)&&!assetError&&!partnerError&&(!campaign?.partnerLogoUrl||Boolean(partnerLogo)&&partnerLogoFor===campaign.partnerLogoUrl);
  const origin=typeof window!=='undefined'?window.location.origin:'';
  const id=campaign?.id.slice((campaign?.id.indexOf(':')??0)+1)??'';
- const path=kind==='open'||kind==='deadline'?`/clubs/${encodeURIComponent(club.slug)}/register?season=${encodeURIComponent(id)}`:kind==='event'?`/clubs/${encodeURIComponent(club.slug)}/events`:club.slug==='gsm-padel'?'/clubs/gsm-padel/overview':`/clubs/${encodeURIComponent(club.slug)}`;
+ const path=kind==='open'||kind==='deadline'?`/clubs/${encodeURIComponent(club.slug)}/register?season=${encodeURIComponent(id)}`:kind==='event'?`/clubs/${encodeURIComponent(club.slug)}/events`:`/clubs/${encodeURIComponent(club.slug)}`;
  async function handoff(action:'graphic'|'caption'|'share'){
   if(!reviewed||!campaign||!artwork||busy||lock.current)return;lock.current=true;setBusy(true);setFeedback('');const approved=revision,baseline=campaignRevision(campaign);
   try{

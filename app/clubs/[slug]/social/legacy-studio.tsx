@@ -271,9 +271,7 @@ export default function ClubSocialStudio() {
       ? list.filter(item => item !== channel) : [...list, channel]);
   }
   const ready = view.kind === "ready" ? view : null;
-  const clubPath = ready?.club.slug === "gsm-padel"
-    ? "/clubs/gsm-padel/overview"
-    : `/clubs/${encodeURIComponent(ready?.club.slug ?? slug)}`;
+  const clubPath = `/clubs/${encodeURIComponent(ready?.club.slug ?? slug)}`;
   const postSeasonId = ready?.matches.find(match => match.id === matchId)?.seasonId;
   const resultsView = type !== "news" && postSeasonId
     ? `?view=results&season=${encodeURIComponent(postSeasonId)}` : "";

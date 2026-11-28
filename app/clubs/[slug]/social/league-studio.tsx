@@ -47,7 +47,7 @@ export default function LeagueStudio({client,club,userId,role,onNews,onCampaigns
   const artworkUrl=artwork?`data:image/svg+xml;charset=utf-8,${encodeURIComponent(artwork.svg)}`:'';
   const rounds=[...new Set(source?.matches.map(m=>m.round)??[])].sort((a,b)=>b-a);
   const visibleMatches=source?.matches.filter(m=>`${m.home.join(' ')} ${m.away.join(' ')} ${m.division} ${m.round}`.toLowerCase().includes(search.toLowerCase()))??[];
-  const clubPath=club.slug==='gsm-padel'?'/clubs/gsm-padel/overview':`/clubs/${encodeURIComponent(club.slug)}`;
+  const clubPath=`/clubs/${encodeURIComponent(club.slug)}`;
   const clubUrl=(typeof window!=='undefined'?window.location.origin:'')+clubPath+`?view=${kind==='table'?'tables':'results'}&season=${encodeURIComponent(seasonId)}`;
   const thumbnails=available.map(t=>({template:t,art:picked?.hasContent?renderLeagueTemplate({template:t.id as ConnectedTemplate,size:'square',brand,ralloraLogo:logo,photo,slide:0,data:galleryData}):null}));
   function changeKind(next:SourceSelection['kind']){setKind(next);setTemplate(next==='result'?'scoreboard':next==='roundup'?'grid':'table');setSlide(0);setBody('');setFeedback('');}

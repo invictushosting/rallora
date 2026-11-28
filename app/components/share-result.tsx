@@ -65,7 +65,7 @@ export default function ShareResult({club,match}:{club:{id:string;slug:string;na
 
       if(action==="graphic")await downloadArtwork(artwork.svg,ARTWORK_SIZES[size].height,`rallora-${club.slug}-result-${size}.png`,isCurrent);
       else {
-        const url=new URL(club.slug==="gsm-padel"?"/clubs/gsm-padel/overview":`/clubs/${encodeURIComponent(club.slug)}`,window.location.origin);
+        const url=new URL(`/clubs/${encodeURIComponent(club.slug)}`,window.location.origin);
         url.searchParams.set("view","results");url.searchParams.set("season",match.seasonId);
         const text=`${caption}\n\n${url}`;
         if(action==="share")return await prepareArtworkShare(artwork.svg,ARTWORK_SIZES[size].height,`rallora-${club.slug}-result-${size}.png`,text,isCurrent);
