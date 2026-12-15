@@ -100,6 +100,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       { id: "submit", title: "Submit the score", steps: ["After the match, open the correct fixture in the Match centre.", "Enter each pairing’s games in the row beside their names, one set at a time. Home and away stay fixed, even if you are the away pairing. Your row is marked Your pairing. Leave unplayed sets blank.", "Under Who won?, choose the winning pairing or Draw. Press Review result, check the named score rows and outcome, then Submit result. Use Back to scores to change anything before submitting. Both opposing players are then asked to check the result."], note: "Scores are submitted in Rallora. The Playtomic connection does not import official league results." },
       { id: "draw", title: "Record a draw", steps: ["Enter the games actually played in each pairing’s named row, then choose Draw under Who won? (the match outcome). Do not select either pairing as the winner.", "Select Review result and check the score table and Draw outcome, then Submit result. Either opposing player must confirm the draw before it becomes official.", "Once confirmed, both teams receive the competition’s configured draw points. Contact the organiser if you are unsure whether your match is a draw under the league rules." ] },
       { id: "review", title: "Confirm or dispute", steps: ["Either opposing player opens the result awaiting review and checks the submitted score.", "Confirm it if correct. One opposing player’s confirmation makes the result official and updates the standings. Your own teammate cannot confirm your submission, and nobody needs to confirm twice.", "If it is wrong, choose the dispute action and add a clear note explaining the issue. The club organiser reviews it." ] },
+      { id: "forfeit", title: "Forfeit a match", steps: ["Open an outstanding fixture in Match Centre and select Forfeit match. Either player can forfeit on behalf of their own pair.", "Read the warning showing the loss and the league points the opposing pair will receive. Choose Confirm forfeit to make it official and update the table.", "If a court is already booked, speak to the club or booking provider separately."] },
       { id: "byes", title: "Understand a bye after a withdrawal", steps: ["BYE – No match required means the club has withdrawn a pairing and you have no league match for that fixture.", "A bye has no score or league points and does not count towards your played or remaining matches. You do not submit or confirm a result.", "If a court was already booked, check with the club. If you use it for a friendly, keep the score outside the league."] },
       { id: "status", title: "Understand the result status", steps: ["Awaiting confirmation means either opposing player still needs to review the submitted result.", "With organiser or Disputed result means the club needs to resolve it. Do not create another fixture or submit a duplicate entry.", "If an official result needs correcting, contact the organiser. Signed-in club organisers can use Edit result directly on the result card." ] },
     ], related: ["captain-access", "club-results", "arrange-a-match"],
@@ -218,6 +219,13 @@ export const HELP_ARTICLES: HelpArticle[] = [
           "Enter the agreed scores beside the correct player names. Under Who won?, select the winner or Draw, then press Review result.",
           "Check the preview and press Save corrected result. This makes the result official and updates the league table.",
         ], note: "A completed court booking does not confirm the score. Match results must be entered and confirmed in Rallora.",
+      },
+      {
+        id: "forfeit", title: "Record a forfeit", steps: [
+          "Open Club admin, choose Total fixtures and find the outstanding match.",
+          "Select Record forfeit and choose the pair that conceded.",
+          "Check the points and choose Confirm forfeit. The standings update using the club’s forfeit scoring rules.",
+        ],
       },
       {
         id: "recovery", title: "Missing results or locked rounds", steps: [

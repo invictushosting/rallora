@@ -6,6 +6,7 @@ import RalloraLogo from "@/app/components/rallora-logo";
 import SupportForm from "@/app/components/support-form";
 import Loading from "@/app/loading";
 import MatchScore from "@/app/components/match-score";
+import ForfeitMatch from "@/app/components/forfeit-match";
 import EditResult from "@/app/components/edit-result";
 import ResultForm, { type ResultValues } from "@/app/components/result-form";
 
@@ -17,7 +18,7 @@ import styles from "./admin.module.css";
 import {fixturePlayerLabel} from "@/lib/fixture-rosters";
 import ClubEditor, { type EditableClub, type EditableSeason } from "./club-editor";
 import PrizePlanner from "./prize-planner";
-import { OFFICIAL_RESULT_STATUSES } from "@/lib/leagues/result-workflow";
+import { isFinalFixture, isForfeited, OFFICIAL_RESULT_STATUSES } from "@/lib/leagues/result-workflow";
 import PaymentSetup from "./payment-setup";
 import SponsorManager from "./sponsor-manager";
 
@@ -229,9 +230,9 @@ export default function ClubAdministration() {
             fixtures: seasonFixtures.filter(fixtureIsCompetitive).length,
             confirmed: (resultsReply.data ?? [])
               .filter((result) => knownFixtureIds.has(result.fixture_id)).length,
-            outstanding: seasonFixtures.filter((fixture) => fixtureIsCompetitive(fixture) && fixture.status !== "confirmed").length,
+            outstanding: seasonFixtures.filter((fixture) => fixtureIsCompetitive(fixture) && !isFinalFixture(fixture.status)).length,
             awaitingResult: seasonFixtures.filter((fixture) => fixture.status === "played" || fixture.status === "awaiting_result").length,
-            overdue: seasonFixtures.filter((fixture) => fixtureIsCompetitive(fixture) && fixture.status !== "confirmed" && fixture.play_by && fixture.play_by < new Date().toISOString().slice(0,10)).length,
+            overdue: seasonFixtures.filter((fixture) => fixtureIsCompetitive(fixture) && !isFinalFixture(fixture.status) && fixture.play_by && fixture.play_by < new Date().toISOString().slice(0,10)).length,
             registrations: registrationReply.count ?? 0,
             divisionSummaries,
           };
@@ -306,12 +307,15 @@ export default function ClubAdministration() {
     awaitingResult: acc.awaitingResult + item.awaitingResult,
     overdue: acc.overdue + item.overdue,
   }), { divisions: 0, teams: 0, fixtures: 0, confirmed: 0, outstanding: 0, awaitingResult: 0, overdue: 0 });
-  const byeIds = new Set(view.fixtures.filter(fixture=>fixture.status==="bye").map(fixture=>fixture.id));
-  const competitiveBookings = view.playtomicBookings.filter(booking=>!booking.matched_fixture_id||!byeIds.has(booking.matched_fixture_id));
+  const excludedBookingIds = new Set(view.fixtures.filter(fixture=>(fixture.status==="bye" || isForfeited(fixture.status))).map(fixture=>fixture.id));
+  const competitiveBookings = view.playtomicBookings.filter(booking=>!booking.matched_fixture_id||!excludedBookingIds.has(booking.matched_fixture_id));
   const confirmedBookings = competitiveBookings.filter((booking)=>booking.match_state==="confirmed" && booking.matched_player_count===4);
   const bookedFixtureIds = new Set(confirmedBookings.filter((booking)=>booking.booking_status!=="CANCELED").map((booking)=>booking.matched_fixture_id).filter(Boolean));
   const possibleBookings = competitiveBookings.filter((booking)=>booking.match_state==="possible" && booking.matched_player_count===3).length;
-  const finishedWithoutResult = confirmedBookings.filter((booking)=>booking.booking_status==="FINISHED" && booking.matched_fixture_id && !view.fixtures.some((fixture)=>fixture.id===booking.matched_fixture_id && fixture.status==="confirmed")).length;
+  const finishedWithoutResult = confirmedBookings.filter((booking)=>booking.booking_status==="FINISHED" && booking.matched_fixture_id && !view.fixtures.some((fixture)=>fixture.id===booking.matched_fixture_id && isFinalFixture(fixture.status))).length;
+  const supersededSeasonIds = new Set(view.summaries.map(({ season }) => season.previous_season_id));
+  const activeSeasonIds = new Set(view.summaries.filter(({ season }) =>
+    season.status === "active" && !supersededSeasonIds.has(season.id)).map(({ season }) => season.id));
   const firstCompetition = view.summaries[0];
   const publishedCompetition = view.summaries.find(({season})=>season.registration_published);
   const registrationReady = Boolean(publishedCompetition);
@@ -342,13 +346,15 @@ export default function ClubAdministration() {
     const booking = confirmedBookings.find((item)=>item.matched_fixture_id===fixture.id && item.booking_status!=="CANCELED");
     if (fixtureView==="disputed") return fixture.status==="disputed";
     if (fixtureView==="booked") return Boolean(booking && booking.booking_status!=="FINISHED");
-    if (fixtureView==="played") return fixture.status==="confirmed";
+    if (fixtureView==="played") return isFinalFixture(fixture.status);
+    if (isForfeited(fixture.status)) return false;
     if (fixtureView==="awaiting") return Boolean(booking?.booking_status==="FINISHED" && fixture.status!=="confirmed");
     if (fixtureView==="attention") return Boolean((fixture.play_by && fixture.play_by < new Date().toISOString().slice(0,10) && fixture.status!=="confirmed") || view.playtomicBookings.some((item)=>item.matched_fixture_id===fixture.id && item.match_state==="possible"));
     return fixture.status!=="confirmed" && !booking;
   });
   const bookingForFixture = (fixtureId:string) => view.playtomicBookings.find((item)=>item.matched_fixture_id===fixtureId && item.booking_status!=="CANCELED");
   const bookingHealth = (fixture:AdminFixture) => {
+    if (isForfeited(fixture.status)) return {tone:"green",label:"Forfeit recorded"};
     const booking = bookingForFixture(fixture.id);
     if (booking?.match_state==="confirmed" && booking.matched_player_count===4) return {tone:"green",label:booking.manual?"Booking recorded":"Court booked"};
     if (booking?.match_state==="possible" || booking?.matched_player_count===3) return {tone:"amber",label:"Booking pending"};
@@ -451,14 +457,20 @@ export default function ClubAdministration() {
         {fixtureRows.map((fixture)=>fixture.status==="bye"?<article className={styles.fixtureOperationRow} key={fixture.id}>
           <div className={styles.fixtureOperationMain}><strong>{BYE_LABEL}</strong><p>{fixture.home_label} / {fixture.away_label}</p></div>
         </article>:<article className={styles.fixtureOperationRow} key={fixture.id}>
-          <div className={styles.fixtureOperationMain}><strong>{fixture.home_label || "Players"} <span>vs</span> {fixture.away_label || "Players"}</strong><div className={styles.fixtureMeta}><span>Week {fixture.week_number}</span><span>Play by {fixture.play_by}</span><b data-status={fixture.status}>{fixture.status==="confirmed"?"Played":fixture.status.replaceAll("_"," ")}</b></div></div>
+          <div className={styles.fixtureOperationMain}><strong>{fixture.home_label || "Players"} <span>vs</span> {fixture.away_label || "Players"}</strong><div className={styles.fixtureMeta}><span>Week {fixture.week_number}</span><span>Play by {fixture.play_by}</span><b data-status={fixture.status}>{fixture.status==="confirmed"?"Played":isForfeited(fixture.status)?"Forfeited":fixture.status.replaceAll("_"," ")}</b></div></div>
           <div className={styles.fixtureActions}>
             <span className={styles.bookingHealth} data-tone={bookingHealth(fixture).tone}><i aria-hidden="true" />{bookingHealth(fixture).label}</span>
             {fixture.status==="disputed" && <button className={styles.fixtureTakeAction} type="button" onClick={()=>document.getElementById(`result-${fixture.id}`)?.showPopover()}>Take action</button>}
             {fixture.status==="confirmed" && <button className={styles.fixtureResult} type="button" onClick={()=>document.getElementById(`result-${fixture.id}`)?.showPopover()}>See result</button>}{fixture.status==="confirmed"&&<EditResult fixtureId={fixture.id} homeId={fixture.home_team_id} awayId={fixture.away_team_id} homeLabel={fixture.home_label||"Home"} awayLabel={fixture.away_label||"Away"} onSaved={()=>{setRevision(v=>v+1);setReminderNotice("Result corrected and standings updated.");}}/>}
             {demoMode && bookingForFixture(fixture.id) && <a className={styles.playtomicView} href="https://app.playtomic.com/" target="_blank" rel="noreferrer">View in Playtomic ↗</a>}
-            {fixture.status!=="confirmed" && fixture.status!=="disputed" && <button className={styles.fixtureReminder} type="button" disabled={Boolean(resultBusy)} onClick={()=>void sendFixtureReminder(fixture)}>{fixtureView==="awaiting"?"Request result":"Send reminder"}</button>}
+            {fixture.status==="open" && !fixture.result_id && activeSeasonIds.has(fixture.season_id) &&
+              <ForfeitMatch fixtureId={fixture.id} home={{id:fixture.home_team_id,label:fixture.home_label||"Home"}}
+                away={{id:fixture.away_team_id,label:fixture.away_label||"Away"}}
+                onSaved={()=>{setRevision(v=>v+1);setReminderNotice("Forfeit recorded and standings updated.");}}/>}
+            {!isFinalFixture(fixture.status) && fixture.status!=="disputed" && <button className={styles.fixtureReminder} type="button" disabled={Boolean(resultBusy)} onClick={()=>void sendFixtureReminder(fixture)}>{fixtureView==="awaiting"?"Request result":"Send reminder"}</button>}
           </div>
+          {isForfeited(fixture.status) && fixture.winner_team_id &&
+            <p>{fixture.winner_team_id===fixture.home_team_id?fixture.home_label:fixture.away_label} won by forfeit</p>}
           {fixture.status==="disputed" && <div id={`result-${fixture.id}`} popover="auto" className={styles.resultPopover}><button className={styles.resultPopoverClose} type="button" popoverTarget={`result-${fixture.id}`} popoverTargetAction="hide" aria-label="Close result">×</button><span className={styles.disputeEyebrow}>DISPUTED RESULT</span><h3>{fixture.home_label || "Players"} <span>vs</span> {fixture.away_label || "Players"}</h3><strong className={styles.resultScore}>{fixture.submitted_home_score || "—"} : {fixture.submitted_away_score || "—"}</strong><div className={styles.disputeNote}><strong>Information from the disputing team</strong><p>{fixture.dispute_note || "No additional information was provided with this dispute."}</p></div><ResultForm homeId={fixture.home_team_id} awayId={fixture.away_team_id} homeLabel={fixture.home_label||"Home"} awayLabel={fixture.away_label||"Away"} initial={{home:fixture.submitted_home_score||"",away:fixture.submitted_away_score||""}} admin disabled={Boolean(resultBusy)} onSave={values=>resolveDisputedResult(fixture,values)}/></div>}
           {fixture.status==="confirmed" && <div id={`result-${fixture.id}`} popover="auto" className={styles.resultPopover}><button className={styles.resultPopoverClose} type="button" popoverTarget={`result-${fixture.id}`} popoverTargetAction="hide" aria-label="Close result">×</button><span className={styles.eyebrow}>CONFIRMED RESULT</span><h3>{fixture.home_label || "Players"} <span>vs</span> {fixture.away_label || "Players"}</h3><MatchScore homeLabel={fixture.home_label||"Home"} awayLabel={fixture.away_label||"Away"} homeScore={fixture.home_score} awayScore={fixture.away_score} outcome={fixture.winner_team_id===fixture.home_team_id?"home":fixture.winner_team_id===fixture.away_team_id?"away":"draw"}/><p>Week {fixture.week_number} · Result confirmed in Rallora</p><EditResult fixtureId={fixture.id} homeId={fixture.home_team_id} awayId={fixture.away_team_id} homeLabel={fixture.home_label||"Home"} awayLabel={fixture.away_label||"Away"} onSaved={()=>{setRevision(v=>v+1);setReminderNotice("Result corrected and standings updated.");}}/></div>}
         </article>)}

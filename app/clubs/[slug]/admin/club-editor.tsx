@@ -1,5 +1,6 @@
 "use client";
 
+import { isFinalFixture } from "@/lib/leagues/result-workflow";
 import {fixtureIsCompetitive} from "@/lib/leagues/fixture-discovery";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -286,7 +287,7 @@ export default function ClubEditor({ club, seasons, onSaved, fixtures = [] }: Pr
   const managedHome = managedDivision?.teams.find((team)=>team.id===selectedManagedFixture?.home_team_id)?.name ?? "Home";
   const managedAway = managedDivision?.teams.find((team)=>team.id===selectedManagedFixture?.away_team_id)?.name ?? "Away";
   const managedArchived = Boolean(selectedManagedFixture && archivedSeasonIds.has(selectedManagedFixture.season_id));
-  const managedLocked = managedArchived || selectedManagedFixture?.status==="confirmed" || (selectedManagedFixture?.status==="cancelled" || selectedManagedFixture?.status==="bye");
+  const managedLocked = managedArchived || isFinalFixture(selectedManagedFixture?.status ?? "") || (selectedManagedFixture?.status==="cancelled" || selectedManagedFixture?.status==="bye");
 
   useEffect(() => {
     if (!seasons.some((season) => season.id === divisionSeasonId)) {
@@ -891,7 +892,7 @@ export default function ClubEditor({ club, seasons, onSaved, fixtures = [] }: Pr
       <button type="button" disabled={busy||!manageFixture||managedLocked} onClick={()=>void updateFixtureSchedule()}>Update fixture schedule</button>
       <button type="button" className={styles.danger} disabled={busy||!manageFixture||managedLocked} onClick={()=>void cancelFixture()}>Cancel fixture</button>
       {managedArchived && <p className={styles.wide}>This cycle has a successor. Its fixtures and results are preserved as history.</p>}
-      {selectedManagedFixture?.status==="confirmed"&&<p className={styles.wide}>This fixture has an official result. Use Result recovery to reopen it before making schedule or cancellation changes.</p>}
+      {isFinalFixture(selectedManagedFixture?.status ?? "")&&<p className={styles.wide}>This fixture has an official result. Use Result recovery to reopen it before making schedule or cancellation changes.</p>}
     </form>
     <form className={styles.form} onSubmit={resolveResult}>
       <div className={styles.wide}><h3>Result recovery</h3><p>Enter a missing result, resolve a dispute or correct an official score. Cycles with a prepared successor remain locked as history.</p></div>

@@ -1,5 +1,13 @@
 export const OFFICIAL_RESULT_STATUSES = ["confirmed", "admin_override"];
 
+export function isForfeited(status: string) {
+  return status === "forfeit" || status === "double_forfeit";
+}
+
+export function isFinalFixture(status: string) {
+  return status === "confirmed" || isForfeited(status);
+}
+
 export type CaptainSubmission = {
   id: string; fixture_id: string; submitting_team_id: string; submitted_by_user_id: string;
   home_score: string | null; away_score: string | null; winner_team_id: string | null; notes: string | null;
@@ -14,13 +22,13 @@ export function captainResultState(fixture: { id: string; status: string }, team
   const official = results.find(result => result.fixture_id === fixture.id && OFFICIAL_RESULT_STATUSES.includes(result.status));
   const submission = submissions.filter(item => item.fixture_id === fixture.id)
     .sort((a, b) => b.updated_at.localeCompare(a.updated_at) || a.id.localeCompare(b.id))[0];
-  const confirmed = Boolean(official) || fixture.status === "confirmed";
+  const confirmed = Boolean(official) || isFinalFixture(fixture.status);
   const playable = seasonStatus === "active" && !confirmed && ["open", "submitted", "disputed"].includes(fixture.status);
   const needsReview = Boolean(playable && submission?.status === "pending_opponent" && submission.submitting_team_id !== teamId && (platformAdmin || submission.submitted_by_user_id !== viewerId));
   const needsSubmit = playable && fixture.status === "open" && !submission;
   return { official, submission, confirmed, needsReview, needsSubmit,
     action: needsReview || needsSubmit,
-    label: fixture.status === "cancelled" ? "CANCELLED" : seasonStatus === "draft" ? "DRAFT" : confirmed ? "CONFIRMED" : needsReview ? "REVIEW RESULT" : needsSubmit ? "SUBMIT RESULT"
+    label: fixture.status === "cancelled" ? "CANCELLED" : seasonStatus === "draft" ? "DRAFT" : isForfeited(fixture.status) ? "FORFEITED" : confirmed ? "CONFIRMED" : needsReview ? "REVIEW RESULT" : needsSubmit ? "SUBMIT RESULT"
       : submission?.status === "disputed" || fixture.status === "disputed" ? "WITH ORGANISER"
       : submission?.status === "pending_opponent" ? "AWAITING CONFIRMATION" : "NO ACTION REQUIRED" };
 }
