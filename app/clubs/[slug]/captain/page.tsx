@@ -9,6 +9,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import MatchScore from "@/app/components/match-score";
 import ResultForm, { type ResultValues } from "@/app/components/result-form";
+import ForfeitMatch from "@/app/components/forfeit-match";
 import EditResult from "@/app/components/edit-result";
 import { useParams } from "next/navigation";
 import { createClient } from "@/lib/supabase";
@@ -196,19 +197,23 @@ export default function CaptainCentre() {
       </article>;
       const score=official??submission;
       const booking=arrangements.find(item=>item.fixture_id===fixture.id);
+      const home={id:fixture.home_team_id,label:fixturePlayerLabel(fixture,fixture.home_team_id,labels[fixture.home_team_id]??"Players")};
+      const away={id:fixture.away_team_id,label:fixturePlayerLabel(fixture,fixture.away_team_id,labels[fixture.away_team_id]??"Players")};
       return <article className={`${styles.card} ${action?styles.actionCard:""}`} key={fixture.id}>
         <small>{label} · PLAY BY {new Date(`${fixture.play_by}T00:00:00`).toLocaleDateString("en-GB")}</small>
         <h2>{fixturePlayerLabel(fixture,fixture.home_team_id,labels[fixture.home_team_id]??"Players")} <span>vs</span> {fixturePlayerLabel(fixture,fixture.away_team_id,labels[fixture.away_team_id]??"Players")}</h2>
         <div className={styles.matchActions}>
           <Link className={styles.matchLink} href={`/clubs/${slug}/matches/${fixture.id}`}><MessageCircle size={17} aria-hidden="true"/>{needsSubmit?"Arrange match":"Match chat"}{unread[fixture.id]>0&&<strong>{unread[fixture.id]} unread</strong>}</Link>
           <p className={styles.matchHint}>{booking?`Booked · ${new Date(booking.starts_at).toLocaleString("en-GB",{timeZone:"Europe/London",dateStyle:"medium",timeStyle:"short"})} UK time${booking.court?` · ${booking.court}`:""}`:needsSubmit?"Message opponents and agree a time.":"View messages and match arrangements."}</p>
+          {needsSubmit && team && !platformAdmin && <ForfeitMatch fixtureId={fixture.id} home={home} away={away}
+            playerTeamId={team.id} disabled={Boolean(busy)} onSaved={() => { void load(); }}/>}
         </div>
         {needsSubmit?<ResultForm key={fixture.id} homeId={fixture.home_team_id} awayId={fixture.away_team_id} homeLabel={fixturePlayerLabel(fixture,fixture.home_team_id,labels[fixture.home_team_id]??"Players")} awayLabel={fixturePlayerLabel(fixture,fixture.away_team_id,labels[fixture.away_team_id]??"Players")} yourTeamId={team?.id} disabled={Boolean(busy)} onSave={values=>submit(values,fixture)}/>:<div className={styles.resultDetails}>
-          {score?<MatchScore homeLabel={fixturePlayerLabel(fixture,fixture.home_team_id,labels[fixture.home_team_id]??"Players")} awayLabel={fixturePlayerLabel(fixture,fixture.away_team_id,labels[fixture.away_team_id]??"Players")} homeScore={score.home_score} awayScore={score.away_score} outcome={score.winner_team_id===fixture.home_team_id?"home":score.winner_team_id===fixture.away_team_id?"away":["forfeit","double_forfeit"].includes(fixture.status)?null:"draw"}/>:<strong>{label==="DRAFT"?"Cycle being prepared":label==="CANCELLED"?"Fixture cancelled":confirmed?"Result confirmed":"With your organiser"}</strong>}
+          {label==="FORFEITED"?<strong>{score?.winner_team_id ? `${score.winner_team_id===home.id?home.label:away.label} won by forfeit` : "Match forfeited"}</strong>:score?<MatchScore homeLabel={fixturePlayerLabel(fixture,fixture.home_team_id,labels[fixture.home_team_id]??"Players")} awayLabel={fixturePlayerLabel(fixture,fixture.away_team_id,labels[fixture.away_team_id]??"Players")} homeScore={score.home_score} awayScore={score.away_score} outcome={score.winner_team_id===fixture.home_team_id?"home":score.winner_team_id===fixture.away_team_id?"away":"draw"}/>:<strong>{label==="DRAFT"?"Cycle being prepared":label==="CANCELLED"?"Fixture cancelled":confirmed?"Result confirmed":"With your organiser"}</strong>}
           <span>{confirmed?"Official result":label.toLowerCase()}</span>
           {needsReview&&submission&&<div><button disabled={Boolean(busy)} onClick={()=>void review(submission.id,"confirm")}>Confirm result</button><button disabled={Boolean(busy)} onClick={()=>void review(submission.id,"dispute")}>Dispute</button></div>}
           {!confirmed&&submission?.dispute_note&&<p className={styles.helper}>{submission.dispute_note}</p>}
-          {platformAdmin&&official&&<EditResult fixtureId={fixture.id} homeId={fixture.home_team_id} awayId={fixture.away_team_id} homeLabel={fixturePlayerLabel(fixture,fixture.home_team_id,labels[fixture.home_team_id]??"Players")} awayLabel={fixturePlayerLabel(fixture,fixture.away_team_id,labels[fixture.away_team_id]??"Players")} onSaved={()=>void load()}/>}
+          {platformAdmin&&official&&label!=="FORFEITED"&&<EditResult fixtureId={fixture.id} homeId={fixture.home_team_id} awayId={fixture.away_team_id} homeLabel={fixturePlayerLabel(fixture,fixture.home_team_id,labels[fixture.home_team_id]??"Players")} awayLabel={fixturePlayerLabel(fixture,fixture.away_team_id,labels[fixture.away_team_id]??"Players")} onSaved={()=>void load()}/>}
         </div>}
       </article>;
     })}</section>

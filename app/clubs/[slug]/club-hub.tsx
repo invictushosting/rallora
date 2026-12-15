@@ -19,6 +19,7 @@ import ClubSponsors from "@/app/components/club-sponsors";
 import ClubFooter from "@/app/components/club-footer";
 import { SPONSOR_FIELDS, type Sponsor } from "@/lib/sponsors";
 import MatchScore from "@/app/components/match-score";
+import { isForfeited } from "@/lib/leagues/result-workflow";
 import EditResult from "@/app/components/edit-result";
 import {
   makeFixtureDeadlineIcs, makeResultsCsv, type ExportFixture,
@@ -452,16 +453,16 @@ export default function ClubLeagueHub({ slugOverride, previewSeasonId }: { slugO
           (fixture.week_number ? `Week ${fixture.week_number}` : "League fixture")}</span>
         <span>{dateLabel(fixture.play_by)}</span>
       </div>
-      {resolved ? <MatchScore homeLabel={fixturePlayerLabel(fixture,fixture.home_team_id,teamLabel(fixture.home_team_id,teamNames))} awayLabel={fixturePlayerLabel(fixture,fixture.away_team_id,teamLabel(fixture.away_team_id,teamNames))} homeScore={result?.home_score} awayScore={result?.away_score} outcome={result?.winner_team_id===fixture.home_team_id?"home":result?.winner_team_id===fixture.away_team_id?"away":["forfeit","double_forfeit"].includes(fixture.status)?null:"draw"}/> : <div className={styles.match}>
+      {resolved ? <MatchScore homeLabel={fixturePlayerLabel(fixture,fixture.home_team_id,teamLabel(fixture.home_team_id,teamNames))} awayLabel={fixturePlayerLabel(fixture,fixture.away_team_id,teamLabel(fixture.away_team_id,teamNames))} homeScore={result?.home_score} awayScore={result?.away_score} outcome={result?.winner_team_id===fixture.home_team_id?"home":result?.winner_team_id===fixture.away_team_id?"away":isForfeited(fixture.status)?null:"draw"}/> : <div className={styles.match}>
         <div className={styles.matchTeam}>{homePlayers.length ? homePlayers.map((name, index)=><strong key={index}>{name}</strong>) : <strong>Players to be confirmed</strong>}</div>
         <span className={styles.score}>vs</span>
         <div className={styles.matchTeam}>{awayPlayers.length ? awayPlayers.map((name, index)=><strong key={index}>{name}</strong>) : <strong>Players to be confirmed</strong>}</div>
       </div>}
-      {resolved && chatAccess.manager && <div className={styles.fixtureBottom}><EditResult fixtureId={fixture.id} homeId={fixture.home_team_id} awayId={fixture.away_team_id} homeLabel={fixturePlayerLabel(fixture,fixture.home_team_id,teamLabel(fixture.home_team_id,teamNames))} awayLabel={fixturePlayerLabel(fixture,fixture.away_team_id,teamLabel(fixture.away_team_id,teamNames))} onSaved={()=>{void refreshResult(fixture).catch(()=>setExportNotice("Result saved. Refresh the page to load the updated result and table."));}}/></div>}
+      {resolved && !isForfeited(fixture.status) && chatAccess.manager && <div className={styles.fixtureBottom}><EditResult fixtureId={fixture.id} homeId={fixture.home_team_id} awayId={fixture.away_team_id} homeLabel={fixturePlayerLabel(fixture,fixture.home_team_id,teamLabel(fixture.home_team_id,teamNames))} awayLabel={fixturePlayerLabel(fixture,fixture.away_team_id,teamLabel(fixture.away_team_id,teamNames))} onSaved={()=>{void refreshResult(fixture).catch(()=>setExportNotice("Result saved. Refresh the page to load the updated result and table."));}}/></div>}
       {!resolved && arrangementPanel(fixture)}
       {(chatAccess.manager || chatAccess.teamIds.has(fixture.home_team_id) || chatAccess.teamIds.has(fixture.away_team_id)) && <div className={styles.fixtureBottom}><Link className={styles.bookingAction} href={`/clubs/${slug}/matches/${fixture.id}`}>Match chat</Link></div>}
       {(resolved || fixture.status === "disputed") && <div className={styles.fixtureBottom}>
-        <span>{resolved ? "Match complete" : "Result under review"}</span>
+        <span>{resolved ? (isForfeited(fixture.status) ? "Forfeited" : "Match complete") : "Result under review"}</span>
         <span className={resolved ? styles.confirmed : styles.fixtureStatus}>
           {resolved ? "Final" : "Under review"}
         </span>
