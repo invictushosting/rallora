@@ -213,6 +213,8 @@ jobs:
       - run: psql -v ON_ERROR_STOP=1 -f scripts/staging/ci_account_reconciliation_assertions.sql
       - run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261215115315_match_forfeits.sql
       - run: psql -v ON_ERROR_STOP=1 -f scripts/staging/ci_match_forfeits_assertions.sql
+      - run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261216085625_admin_fixture_result_review.sql
+      - run: psql -v ON_ERROR_STOP=1 -f scripts/staging/ci_admin_fixture_result_review_assertions.sql
 
   support-safety:
     runs-on: ubuntu-latest

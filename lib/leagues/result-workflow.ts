@@ -8,6 +8,14 @@ export function isFinalFixture(status: string) {
   return status === "confirmed" || isForfeited(status);
 }
 
+/** A submitted score is distinct from an unsubmitted played match. */
+export function isAwaitingConfirmation(fixture: {
+  status: string; submission_status?: string | null; submission_id?: string | null; result_id?: string | null;
+}) {
+  return fixture.status === "submitted" && fixture.submission_status === "pending_opponent"
+    && Boolean(fixture.submission_id) && !fixture.result_id;
+}
+
 export type CaptainSubmission = {
   id: string; fixture_id: string; submitting_team_id: string; submitted_by_user_id: string;
   home_score: string | null; away_score: string | null; winner_team_id: string | null; notes: string | null;

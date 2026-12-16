@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {captainResultState} from '../lib/leagues/result-workflow.ts';
+import {captainResultState,isAwaitingConfirmation} from '../lib/leagues/result-workflow.ts';
 const fixture={id:'match',status:'submitted'};
 const old={id:'old',fixture_id:'match',submitting_team_id:'home',submitted_by_user_id:'captain-a',home_score:'6-4',away_score:'4-6',notes:null,dispute_note:null,status:'disputed',updated_at:'2026-10-18T10:00:00Z'};
 const pending={...old,id:'new',submitting_team_id:'away',submitted_by_user_id:'captain-b',status:'pending_opponent',updated_at:'2026-10-19T10:00:00Z'};
@@ -58,4 +58,13 @@ test('a drawn submission requires an opponent and remains actionable until confi
  assert.equal(confirmed.confirmed,true);
  assert.equal(confirmed.needsReview,false);
  assert.equal(confirmed.official.winner_team_id,null);
+});
+
+test('organiser confirmation queue only contains a pending submitted score without an official result',()=>{
+ const row={status:'submitted',submission_status:'pending_opponent',submission_id:'pending-1',result_id:null};
+ assert.equal(isAwaitingConfirmation(row),true);
+ for(const status of ['open','disputed','confirmed','forfeit','double_forfeit','cancelled','bye'])assert.equal(isAwaitingConfirmation({...row,status}),false);
+ for(const submission_status of ['disputed','admin_approved','confirmed_by_opponent',null])assert.equal(isAwaitingConfirmation({...row,submission_status}),false);
+ assert.equal(isAwaitingConfirmation({...row,result_id:'official-1'}),false);
+ assert.equal(isAwaitingConfirmation({...row,submission_id:null}),false);
 });
