@@ -94,15 +94,15 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ], related: ["submit-and-confirm-results", "playtomic-booking-matching", "playtomic-without-api"],
   },
   {
-    slug: "submit-and-confirm-results", category: "players", title: "Submit, confirm or dispute a result", summary: "Turn the match score into an official result and updated standings.",
+    slug: "submit-and-confirm-results", category: "players", title: "Submit, confirm or dispute a result", summary: "Turn the match score into an official result and updated standings.", reviewed: "16 December 2026",
     keywords: ["result", "score", "scores", "confirm", "confirmation", "dispute", "disputed", "winner", "draw", "drawn", "standings", "table", "points"],
     sections: [
       { id: "submit", title: "Submit the score", steps: ["After the match, open the correct fixture in the Match centre.", "Enter each pairing’s games in the row beside their names, one set at a time. Home and away stay fixed, even if you are the away pairing. Your row is marked Your pairing. Leave unplayed sets blank.", "Under Who won?, choose the winning pairing or Draw. Press Review result, check the named score rows and outcome, then Submit result. Use Back to scores to change anything before submitting. Both opposing players are then asked to check the result."], note: "Scores are submitted in Rallora. The Playtomic connection does not import official league results." },
       { id: "draw", title: "Record a draw", steps: ["Enter the games actually played in each pairing’s named row, then choose Draw under Who won? (the match outcome). Do not select either pairing as the winner.", "Select Review result and check the score table and Draw outcome, then Submit result. Either opposing player must confirm the draw before it becomes official.", "Once confirmed, both teams receive the competition’s configured draw points. Contact the organiser if you are unsure whether your match is a draw under the league rules." ] },
       { id: "review", title: "Confirm or dispute", steps: ["Either opposing player opens the result awaiting review and checks the submitted score.", "Confirm it if correct. One opposing player’s confirmation makes the result official and updates the standings. Your own teammate cannot confirm your submission, and nobody needs to confirm twice.", "If it is wrong, choose the dispute action and add a clear note explaining the issue. The club organiser reviews it." ] },
-      { id: "forfeit", title: "Forfeit a match", steps: ["Open an outstanding fixture in Match Centre and select Forfeit match. Either player can forfeit on behalf of their own pair.", "Read the warning showing the loss and the league points the opposing pair will receive. Choose Confirm forfeit to make it official and update the table.", "If a court is already booked, speak to the club or booking provider separately."] },
+      { id: "forfeit", title: "Forfeit a match", steps: ["Open an outstanding fixture in Match Centre and select Concede my match. Either player can only concede on behalf of their own pair.", "Read the warning showing your named pair, the opposing pair and the league points each will receive. Choose Confirm my concession only if your pair accepts the loss.", "If the opposition is conceding, ask them to use their own concession button or contact your organiser through Match chat. If you selected the wrong pair, ask the organiser to use Correct forfeit.", "If a court is already booked, speak to the club or booking provider separately."] },
       { id: "byes", title: "Understand a bye after a withdrawal", steps: ["BYE – No match required means the club has withdrawn a pairing and you have no league match for that fixture.", "A bye has no score or league points and does not count towards your played or remaining matches. You do not submit or confirm a result.", "If a court was already booked, check with the club. If you use it for a friendly, keep the score outside the league."] },
-      { id: "status", title: "Understand the result status", steps: ["Awaiting confirmation means either opposing player still needs to review the submitted result.", "With organiser or Disputed result means the club needs to resolve it. Do not create another fixture or submit a duplicate entry.", "If an official result needs correcting, contact the organiser. Signed-in club organisers can use Edit result directly on the result card." ] },
+      { id: "status", title: "Understand the result status", steps: ["Awaiting confirmation means either opposing player still needs to review the submitted result.", "With organiser or Disputed result means the club needs to resolve it. Do not create another fixture or submit a duplicate entry.", "If an official result needs correcting, contact the organiser. Club organisers can edit a score, correct a forfeit, or approve a pending result after checking it." ] },
     ], related: ["captain-access", "club-results", "arrange-a-match"],
   },
   {
@@ -192,8 +192,8 @@ export const HELP_ARTICLES: HelpArticle[] = [
     ], related: ["arrange-a-match", "emails-and-ratings", "club-results"],
   },
   {
-    slug: "club-results", category: "clubs", title: "Check results and correct scores", summary: "Find a match result, fix a score or resolve a dispute.", reviewed: "13 November 2026",
-    keywords: ["dispute", "disputed", "resolve", "official", "result", "override", "correction", "reopen", "standings", "points", "draw", "drawn"],
+    slug: "club-results", category: "clubs", title: "Check results and correct scores", summary: "Find a match result, review a submission, correct a forfeit or resolve a dispute.", reviewed: "16 December 2026",
+    keywords: ["dispute", "disputed", "resolve", "official", "result", "override", "correction", "reopen", "standings", "points", "draw", "drawn", "forfeit", "concede", "pending", "awaiting confirmation", "approve result"],
     sections: [
       {
         id: "monitor", title: "Find a result", steps: [
@@ -201,6 +201,13 @@ export const HELP_ARTICLES: HelpArticle[] = [
           "Select the league, then open Results. Use the division filter or search for a player to find the match.",
           "Check the player names and scores. Each pairing’s row shows their games in each set. Home and Away are fixed labels for the fixture.",
         ], note: "You can also view confirmed results in Club admin: choose Played, then See result beside the match.",
+      },
+      {
+        id: "confirmation", title: "Approve a result awaiting confirmation", steps: [
+          "Open Club admin and choose Awaiting confirmation to see submitted scores that have not been confirmed by the opposition.",
+          "Select Review submitted result next to the fixture. Check the named score rows and the winner or draw with the players if necessary.",
+          "Select Request confirmation to chase the opposing pair, or Approve result once you are satisfied the submitted score is correct. Approval is recorded as an organiser decision and both teams are notified.",
+        ], note: "Do not approve a disputed or incorrect score as submitted. Use the dispute or Result recovery workflow instead.",
       },
       {
         id: "resolve", title: "Correct a confirmed result", steps: [
@@ -226,6 +233,13 @@ export const HELP_ARTICLES: HelpArticle[] = [
           "Select Record forfeit and choose the pair that conceded.",
           "Check the points and choose Confirm forfeit. The standings update using the club’s forfeit scoring rules.",
         ],
+      },
+      {
+        id: "correct-forfeit", title: "Correct an incorrectly recorded forfeit", steps: [
+          "Open Club admin → Played or Total fixtures, find the forfeited fixture and select Correct forfeit.",
+          "Check the current winner and select the pairing that actually conceded. Review the points, enter a reason, and select Save corrected forfeit.",
+          "Check the corrected winner and league table. The fixture remains a forfeit; no game score or game difference is invented.",
+        ], note: "Only current single-match forfeits can be corrected. Club organisers must contact Rallora support if the next round has already been prepared.",
       },
       {
         id: "recovery", title: "Missing results or locked rounds", steps: [
