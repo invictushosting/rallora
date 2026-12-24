@@ -32,7 +32,8 @@ begin
     or exists(select 1 from public.rallora_team_member_invites i where i.season_id=any(b.new_season_ids) and i.claimed_at>b.created_at)
     or exists(select 1 from public.rallora_team_applications a where a.season_id=any(b.new_season_ids) and a.created_at>b.created_at)
     or exists(select 1 from public.rallora_player_movements m where m.season_id=any(b.new_season_ids))
-    or exists(select 1 from public.rallora_team_withdrawals w where w.season_id=any(b.new_season_ids)) then
+    or exists(select 1 from public.rallora_team_withdrawals w where w.season_id=any(b.new_season_ids))
+    or exists(select 1 from public.rallora_division_round_movement_history h where h.season_id=any(b.new_season_ids)) then
     raise exception 'Round has player activity; manual review required, no rows changed';
   end if;
   -- Stop pending delivery. Already sent messages cannot be recalled.
@@ -45,6 +46,9 @@ begin
     and n.notification_type='captain_assigned' and exists(select 1 from public.rallora_team_roster_memberships m
       where m.season_id=any(b.new_season_ids) and m.player_user_id=n.recipient_user_id);
   delete from public.fixtures where season_id=any(b.new_season_ids);
+  -- Division movement overrides use non-cascading foreign keys. Only delete
+  -- the new-round copies after confirming no subsequent movement-setting history.
+  delete from public.rallora_division_round_movement where season_id=any(b.new_season_ids);
   delete from public.seasons where id=any(b.new_season_ids);
   update public.seasons set status='active' where id=any(b.old_season_ids);
   update rallora_private.custom_round_batches set rolled_back_at=now() where batch_key=b.batch_key;
